@@ -1,0 +1,269 @@
+@import "tailwindcss";
+@import "./story.css";
+
+:root {
+  --ease-out: cubic-bezier(.2, .75, .25, 1);
+  --bg: #faf4ea;
+  --bg-soft: #f5ede0;
+  --surface: #fffbf5;
+  --studio: #e7ddd0;
+  --blush: #f7e4d7;
+  --blush-deep: #ebd0c0;
+  --sage: #6fbc95;
+  --sage-hover: #5cab83;
+  --sage-dark: #256445;
+  --sage-tint: #e1f2e8;
+  --apricot: #e9833e;
+  --apricot-tint: #fbe8da;
+  --honey: #ebb14a;
+  --honey-tint: #fdf2db;
+  --danger: #bf4e40;
+  --danger-tint: #f9e3df;
+  --ink: #1f1b18;
+  --ink-soft: #3a322d;
+  --muted: #6e6158;
+  --border: rgba(31, 27, 24, 0.1);
+  --border-strong: rgba(31, 27, 24, 0.18);
+  --shadow-soft: 0 18px 45px -24px rgba(31, 27, 24, 0.18);
+  --shadow-card: 0 10px 30px -18px rgba(31, 27, 24, 0.16);
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-blush: var(--blush);
+  --color-sage: var(--sage);
+  --color-apricot: var(--apricot);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-fraunces), Georgia, serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  color: var(--ink);
+  scroll-behavior: auto;
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-optical-sizing: auto;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.blush-card {
+  background: linear-gradient(150deg, #f8e7db 0%, #edd5c7 100%);
+}
+
+.blush-card-soft {
+  background: linear-gradient(160deg, #fbf0e8 0%, #f3dfd3 100%);
+}
+
+.cream-card {
+  background: rgba(255, 251, 245, 0.92);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+
+.studio-vignette {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(250, 244, 234, 0) 48%,
+    rgba(231, 221, 208, 0.35) 100%
+  );
+}
+
+.btn-sage {
+  background: var(--sage);
+  color: #10241a;
+  transition: transform 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.btn-sage:hover:not(:disabled) {
+  background: var(--sage-hover);
+  box-shadow: 0 10px 24px -10px rgba(37, 100, 69, 0.5);
+  transform: translateY(-1px);
+}
+
+.btn-sage:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-sage:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-ink {
+  background: var(--ink);
+  color: var(--bg);
+  transition: transform 180ms ease, background-color 180ms ease;
+}
+
+.btn-ink:hover:not(:disabled) {
+  background: #332c27;
+  transform: translateY(-1px);
+}
+
+.btn-outline-ink {
+  border: 1.5px solid var(--ink);
+  color: var(--ink);
+  background: transparent;
+  transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.btn-outline-ink:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--bg);
+  transform: translateY(-1px);
+}
+
+/* Custom warm subtle scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(31, 27, 24, 0.16);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(31, 27, 24, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Keep panels mounted through the closing transition. Only the contents
+   move, so the backdrop stays anchored and the page doesn't slide with it. */
+html:has(.motion-overlay) {
+  overflow: hidden;
+}
+
+.motion-overlay,
+.motion-toast {
+  opacity: 1;
+  transition: opacity 220ms ease-out;
+}
+
+.motion-drawer {
+  overscroll-behavior: contain;
+  transition: transform 340ms var(--ease-out);
+}
+
+.motion-dialog,
+.motion-toast {
+  transition: opacity 210ms ease-out, transform 260ms var(--ease-out);
+}
+
+.motion-overlay[inert],
+.motion-toast[inert] {
+  opacity: 0;
+  transition-duration: 190ms;
+}
+
+.motion-overlay[inert] > .motion-drawer,
+.motion-overlay[inert] > .motion-dialog {
+  transition: transform 190ms ease-in;
+}
+
+.motion-overlay[inert] > .motion-drawer {
+  transform: translateX(100%);
+}
+
+.motion-overlay[inert] > .motion-dialog {
+  transform: translateY(10px) scale(.98);
+}
+
+.motion-toast[inert] {
+  transform: translateY(12px);
+}
+
+@starting-style {
+  .motion-overlay,
+  .motion-toast {
+    opacity: 0;
+  }
+
+  .motion-drawer {
+    transform: translateX(100%);
+  }
+
+  .motion-dialog {
+    transform: translateY(14px) scale(.98);
+  }
+
+  .motion-toast {
+    transform: translateY(12px);
+  }
+}
+
+.motion-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 280ms var(--ease-out), opacity 210ms ease-out;
+}
+
+.motion-collapse[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition-duration: 200ms, 130ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .motion-page {
+    animation: page-in 230ms ease-out;
+  }
+
+  .motion-enter {
+    animation: item-in 260ms var(--ease-out);
+  }
+}
+
+@keyframes page-in {
+  from { opacity: 0; }
+}
+
+@keyframes item-in {
+  from { opacity: 0; transform: translateY(8px); }
+}

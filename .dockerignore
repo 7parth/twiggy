@@ -1,0 +1,16 @@
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!backend/
+!backend/app/
+!backend/app/**
+!backend/migrations/
+!backend/migrations/**
+!mcp-server/
+!mcp-server/src/
+!mcp-server/src/**
+!twiggy_genie_v1/
+!twiggy_genie_v1/*.json
+**/__pycache__
+**/*.pyc

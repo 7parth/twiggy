@@ -1,0 +1,214 @@
+/* Isolate the four photos. Complementary alpha keeps the backdrop from
+   showing through at the midpoint, including when the user reverses. */
+.story-plate {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  mix-blend-mode: plus-lighter;
+  transition: opacity 510ms cubic-bezier(.42, 0, .32, 1);
+}
+
+.story-plate[data-active="true"] {
+  opacity: 1;
+}
+
+.story-copy {
+  opacity: 1;
+  transform: none;
+  transition: opacity 320ms ease-out 150ms, transform 460ms var(--ease-out) 110ms;
+}
+
+.story-copy[inert] {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 160ms ease-in, transform 240ms ease-in;
+}
+
+.story-copy[inert] * {
+  pointer-events: none;
+}
+
+.story-layer-heading {
+  position: absolute;
+  top: max(68px, 9%);
+  left: 55%;
+  right: 3%;
+}
+
+.story-layer-heading h2 {
+  font-size: clamp(1.7rem, 2.7vw, 3.1rem);
+}
+
+.story-callout {
+  top: var(--row);
+  transform: translateY(-50%);
+}
+
+.story-line {
+  transition: transform 420ms var(--ease-out) var(--delay);
+}
+
+.story-label,
+.story-tag {
+  transition: opacity 300ms ease-out var(--delay), transform 420ms var(--ease-out) var(--delay);
+}
+
+.story-label {
+  transition-delay: calc(var(--delay) + 100ms);
+}
+
+[inert] .story-line {
+  transform: scaleX(0);
+  transition: transform 160ms ease;
+}
+
+[inert] .story-label,
+[inert] .story-tag {
+  opacity: 0;
+  transform: translateY(7px);
+  transition: opacity 140ms ease;
+}
+
+.story-dash::after {
+  content: "";
+  display: block;
+  margin: auto;
+  height: 3px;
+  width: 38px;
+  border-radius: 999px;
+  background: var(--ink);
+  opacity: 0.3;
+  transform: scaleX(0.65);
+  transition: transform 320ms var(--ease-out), opacity 220ms, background-color 220ms;
+}
+
+.story-dash:hover::after {
+  opacity: 0.6;
+}
+
+.story-dash[aria-current]::after {
+  transform: none;
+  background: var(--apricot);
+  opacity: 1;
+}
+
+/* Keep text and labels clear of the bowl as the cover crops change. */
+@media (min-width: 768px) {
+  .story-callout:first-child {
+    top: max(var(--row), 160px);
+  }
+
+  .story-hero::after,
+  .story-pour::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #f5ede0df, transparent 39%, transparent 62%, #f5ede0cc);
+  }
+
+  .story-pour::after {
+    background: linear-gradient(90deg, #f5ede0f0, transparent 52%);
+  }
+}
+
+@media (min-aspect-ratio: 5/3) and (min-width: 1250px) {
+  .story-hero::after,
+  .story-pour::after {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1100px) {
+  .story-lead {
+    left: 4%;
+    max-width: 31%;
+  }
+
+  .story-summary {
+    right: 4%;
+    max-width: 25%;
+  }
+
+  .story-label > span:last-child,
+  .story-tag > span:first-child {
+    padding-inline: 8px;
+    font-size: 9px;
+    letter-spacing: .06em;
+  }
+}
+
+@media (max-width: 767px) {
+  .story-hero {
+    inset: 24% 0 20%;
+    mask-image: linear-gradient(transparent, black 16% 82%, transparent);
+  }
+
+  .story-exploded {
+    top: 26%;
+    mask-image: linear-gradient(transparent, black 10%);
+  }
+
+  .story-exploded img {
+    object-position: 30% center;
+  }
+
+  .story-pour {
+    mask-image: linear-gradient(transparent 5%, #0006 24%, black 52%);
+  }
+
+  .story-pour img {
+    object-position: 68% center;
+  }
+
+  .story-layer-heading {
+    position: static;
+    padding-top: clamp(4.5rem, 10svh, 6rem);
+  }
+
+  .story-lead,
+  .story-chain > div {
+    top: clamp(4.5rem, 10svh, 6rem);
+  }
+
+  .story-lead h1 {
+    font-size: clamp(1.85rem, min(9.2vw, 4.6svh), 2.7rem);
+  }
+
+  .story-summary {
+    bottom: 3.7rem;
+  }
+}
+
+@media (max-height: 690px) {
+  .story-layer-heading {
+    top: 60px;
+  }
+
+  .story-callout:first-child {
+    top: 26%;
+  }
+
+  .story-callout:nth-child(2) {
+    top: 37%;
+  }
+
+  .story-summary p {
+    font-size: 13px;
+    line-height: 1.42;
+  }
+}
+
+@media (max-height: 690px) and (max-width: 767px) {
+  .story-hero {
+    inset: 26% 0 24%;
+    mask-image: linear-gradient(transparent, black 17% 78%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-copy[inert],
+  [inert] .story-tag,
+  [inert] .story-label {
+    transform: none;
+  }
+}
