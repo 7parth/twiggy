@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { isAuthError } from "@neon/auth/next";
-import { ArrowRight, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, ShieldCheck, UtensilsCrossed } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useTwiggy } from "@/components/TwiggyProvider";
 import { authClient } from "@/lib/auth/client";
@@ -90,7 +90,7 @@ export default function LoginPage() {
         <section className="blush-card flex flex-col justify-between rounded-[34px] border border-[var(--blush-deep)] p-5 md:p-9">
           <div>
             <span className="hidden h-12 w-12 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--sage)] md:inline-flex">
-              <Sparkles className="h-5 w-5" />
+              <UtensilsCrossed className="h-5 w-5" />
             </span>
             <h1 className="font-display text-2xl font-bold leading-tight md:mt-5 md:text-4xl">
               {accountId ? "Your Twiggy account" : signup ? "Join Twiggy Genie" : "Sign in to Twiggy Genie"}
@@ -161,7 +161,7 @@ export default function LoginPage() {
           {!accountId && (
             <div className="mt-5 border-t border-[var(--border)] pt-4 text-center">
               <Link href="/genie" className="text-xs font-bold text-[var(--sage-dark)] hover:underline">
-                Continue in local preview →
+                Continue in local preview
               </Link>
             </div>
           )}

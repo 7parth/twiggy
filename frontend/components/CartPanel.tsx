@@ -4,12 +4,12 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ClipboardCheck,
   Clock,
   Minus,
   Plus,
   ShieldAlert,
   ShoppingBag,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -98,8 +98,8 @@ export function CartPanel({
       <section className="blush-card-soft rounded-[28px] border border-[var(--blush-deep)]/60 p-5 shadow-[var(--shadow-card)]">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-              Your Cart
+            <p className="text-xs font-semibold text-[var(--muted)]">
+              Your cart
             </p>
             <h2 className="font-display mt-0.5 text-xl font-bold text-[var(--ink)]">
               {cart.items.length ? restaurantName : "Nothing yet"}
@@ -224,8 +224,8 @@ export function CartPanel({
                 )}
                 <span>
                   {highValue
-                    ? "Total exceeds ₹2,000 — code guardrails require a second confirmation before placing."
-                    : `Over your ${formatRupees(profile.budget)} default budget — a second confirmation will be required.`}
+                    ? "Total exceeds ₹2,000. A second confirmation is required before placing."
+                    : `Over your ${formatRupees(profile.budget)} default budget. A second confirmation will be required.`}
                 </span>
               </div>
             )}
@@ -260,8 +260,8 @@ export function CartPanel({
               disabled={busy}
               className="btn-sage mt-4 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3.5 text-sm font-extrabold tracking-wide cursor-pointer"
             >
-              <Sparkles className="h-4 w-4" />
-              {onPreviewInChat ? "Preview Order in Genie" : "Preview Order"}
+              <ClipboardCheck className="h-4 w-4" />
+              {onPreviewInChat ? "Preview order in Genie" : "Preview order"}
             </button>
           </>
         )}
@@ -272,8 +272,8 @@ export function CartPanel({
         <section className="cream-card rounded-[26px] p-5">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-                Active Order
+              <p className="text-xs font-semibold text-[var(--muted)]">
+                Active order
               </p>
               <p className="text-sm font-bold text-[var(--ink)] tabular-nums">
                 {formatRupees(activeOrder.total)} · {activeOrder.items.length}{" "}
@@ -312,8 +312,8 @@ export function CartPanel({
           <div className="motion-dialog w-full max-w-md rounded-[30px] bg-[var(--surface)] p-6 shadow-2xl border border-[var(--border)]">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--sage-dark)]">
-                  {secondStage ? "Step 2 of 2 · Second Approval" : "Order Preview"}
+                <p className="text-xs font-semibold text-[var(--sage-dark)]">
+                  {secondStage ? "Step 2 of 2: Second approval" : "Order preview"}
                 </p>
                 <h3 className="font-display mt-1 text-2xl font-bold text-[var(--ink)]">
                   {secondStage ? "Confirm this amount again" : "Ready to place?"}

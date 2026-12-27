@@ -7,7 +7,7 @@ import {
   MapPin,
   Menu as MenuIcon,
   ShoppingBag,
-  Sparkles,
+  UtensilsCrossed,
   X,
 } from "lucide-react";
 import clsx from "clsx";
@@ -24,8 +24,8 @@ const NAV_LINKS = [
 export function TwiggyLogo({ light = false }: { light?: boolean }) {
   return (
     <Link href="/" className="group inline-flex items-center gap-2">
-      <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--bg)] shadow-sm transition group-hover:scale-105">
-        <Sparkles className="h-4 w-4 text-[var(--sage)]" />
+      <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--bg)] shadow-sm transition-colors group-hover:bg-[#332c27]">
+        <UtensilsCrossed className="h-4 w-4 text-[var(--sage)]" />
       </span>
       <span
         className={clsx(
@@ -71,7 +71,7 @@ export function Navbar() {
                 key={link.href}
                 href={link.href}
                 className={clsx(
-                  "rounded-full px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] transition",
+                  "rounded-full px-4 py-2 text-sm font-semibold transition-colors",
                   active
                     ? "bg-[var(--ink)] text-[var(--bg)]"
                     : "text-[var(--ink-soft)] hover:bg-[var(--bg-soft)]"
@@ -98,12 +98,6 @@ export function Navbar() {
                 : "Sign in to save your cart and orders"
             }
           >
-            <span
-              className={clsx(
-                "h-2 w-2 rounded-full",
-                mode === "live" ? "bg-[var(--sage-dark)]" : "bg-[var(--apricot)]"
-              )}
-            />
             {mode === "live" ? "My account" : "Sign in"}
           </Link>
 

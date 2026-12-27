@@ -333,7 +333,15 @@ export interface LocalPendingAction {
 
 export interface LocalGenieState {
   pending: LocalPendingAction | null;
-  suggested: { id: string; name: string; restaurantName: string; rules: Partial<Restrictions> } | null;
+  lastSearch: {
+    query: string;
+    rules: Restrictions;
+    minSpice: number;
+    maxSpice: number;
+    qty: number;
+    shown: string[];
+    options: { restaurant: string; dish: DishInfo }[];
+  } | null;
   orderId: string | null;
   dietary: { diet?: Diet | null; allergens: Allergen[] };
 }
@@ -409,8 +417,9 @@ function parseDiet(text: string): Diet | null {
 }
 
 function parseMaxTotal(text: string): number | null {
-  const match = text.match(/(?:under|below|max|within|budget)\s*(?:₹|rs\.?|inr)?\s*(\d{2,5})/i);
-  if (match) return Number(match[1]);
+  text = text.replace(/(\d),(?=\d)/g, "$1");
+  const match = text.match(/(under|below|max|within|budget)\s*(?:₹|rs\.?|inr)?\s*(\d{2,5})(?!\d|\s*min)/i);
+  if (match) return Number(match[2]) - (/under|below/i.test(match[1]) ? 1 : 0);
   const rupee = text.match(/₹\s*(\d{2,5})/);
   return rupee ? Number(rupee[1]) : null;
 }
@@ -593,6 +602,7 @@ export async function runLocalGenieTurn(params: {
         constraints: { allergens: [] },
       });
       nextState.orderId = order.order_id;
+      nextState.lastSearch = null;
       onEvent({ event: "order", order });
       onEvent({
         event: "reply",
@@ -616,7 +626,7 @@ export async function runLocalGenieTurn(params: {
 
   const parsedDiet = parseDiet(text);
   const parsedAllergens = parseAllergens(text);
-  const extraRules: Partial<Restrictions> = {
+  const extraRules: Restrictions = {
     diet: stricterDiet(state.dietary.diet, parsedDiet),
     allergens: Array.from(new Set([...state.dietary.allergens, ...parsedAllergens])),
     max_total: parseMaxTotal(text),
@@ -812,16 +822,25 @@ export async function runLocalGenieTurn(params: {
     return showPreview(updated);
   }
 
-  // Handle "add that" / "order it"
-  if (state.suggested && /^(add|order)\s+(that|it)$/i.test(clean)) {
+  // Card numbers refer to the latest page of results.
+  const pick = clean.match(/^(?:add|order|pick)\s+(?:that|it|#?(\d+))$/);
+  if (pick) {
+    const search = state.lastSearch;
+    const chosen = search?.options[Number(pick[1] ?? 1) - 1];
+    if (!search || !chosen) {
+      onEvent({ event: "reply", kind: "clarify", text: "Which dish would you like to add?" });
+      onEvent({ event: "done" });
+      return nextState;
+    }
+    const constraints = combineRestrictions(search.rules, extraRules);
     try {
       const updated = await emitTool("add_to_cart", () =>
         applyLocalCartEdit(dataset, profile, cart, {
-          dish_id: state.suggested!.id,
+          dish_id: chosen.dish.id,
           quantity: 1,
           operation: "add",
           expected_version: cart.version,
-          constraints: state.suggested!.rules,
+          constraints,
         })
       );
       onCartChange(updated);
@@ -834,17 +853,17 @@ export async function runLocalGenieTurn(params: {
         nextState.pending = {
           action: "switch",
           edit: {
-            dish_id: state.suggested.id,
+            dish_id: chosen.dish.id,
             quantity: 1,
             operation: "replace_restaurant",
             expected_version: cart.version,
-            constraints: state.suggested.rules,
+            constraints,
           },
         };
         onEvent({
           event: "reply",
           kind: "clarify",
-          text: `Replace your current cart with 1 × ${state.suggested.name} from ${state.suggested.restaurantName}?`,
+          text: `Replace your current cart with 1 × ${chosen.dish.name} from ${chosen.restaurant}?`,
         });
         onEvent({ event: "done" });
         return nextState;
@@ -867,10 +886,22 @@ export async function runLocalGenieTurn(params: {
   }
 
   // Extract food query words
-  const isSearchOnly = /^(find|show|suggest|recommend|search)/i.test(clean);
+  const isMore = /^(?:more|show more|more please|more options|show more options|more choices|any more|(?:any )?other options|another(?: one)?|next(?: option| ones)?|something else|what else|else|different(?: options?)?)\??$/.test(clean);
+  const previous = isMore ? state.lastSearch : null;
+  if (isMore && !previous) {
+    onEvent({ event: "reply", kind: "clarify", text: "Which dish or cuisine should I look for?" });
+    onEvent({ event: "done" });
+    return nextState;
+  }
+  const isSearchOnly = isMore || /^(find|show|suggest|recommend|search)/i.test(clean);
+  if (isSearchOnly && !isMore) nextState.lastSearch = null;
   const spicy = /\bspicy\b|\bhot\b|\bfiery\b/i.test(clean);
   const mild = /\bmild\b|\bnot spicy\b|\bnon[- ]spicy\b/i.test(clean);
-  const qty = parseQuantity(text);
+  const qty = previous?.qty ?? parseQuantity(text);
+  const minSpice = previous?.minSpice ?? (spicy && !mild ? 4 : 0);
+  const maxSpice = previous?.maxSpice ?? (mild ? 2 : 5);
+  const rules = previous ? combineRestrictions(previous.rules, extraRules) : extraRules;
+  const shown = new Set(previous?.shown);
 
   const keywordStop = new Set([
     "order", "get", "me", "add", "find", "show", "suggest", "recommend", "search",
@@ -881,34 +912,39 @@ export async function runLocalGenieTurn(params: {
     "minutes", "minute", "mins", "min", "please", "i'm", "im", "am", "from", "rs",
     "inr", "of", "to", "two", "three", "four", "five", "one", "ten", "bowls",
     "plates", "portions", "portion", "budget", "food", "dinner", "lunch", "breakfast",
-    "and", "or",
+    "and", "or", "best", "top", "options", "choices", "dishes", "meals", "items",
   ]);
   const tokens = clean
     .replace(/[₹,\d]+/g, " ")
     .split(/\s+/)
     .filter((t) => t.length > 1 && !keywordStop.has(t));
-  const query = tokens.join(" ").trim();
+  const query = previous?.query ?? tokens.join(" ").trim();
 
   await emitTool("view_cart", () => cart);
+  if (rules.max_total != null && rules.max_total - cart.total < qty) {
+    onEvent({ event: "reply", kind: "blocked", text: "Your cart leaves too little room within that limit." });
+    onEvent({ event: "done" });
+    return nextState;
+  }
   const menus = await emitTool("search_restaurants", () =>
     searchCatalogue(dataset, profile, {
       query,
-      diet: extraRules.diet ?? undefined,
-      allergens: extraRules.allergens,
-      max_price: extraRules.max_total
-        ? Math.floor(Math.max(1, extraRules.max_total - cart.total) / qty)
+      diet: rules.diet ?? undefined,
+      allergens: rules.allergens,
+      max_price: rules.max_total
+        ? Math.floor((rules.max_total - cart.total) / qty)
         : undefined,
-      max_eta: extraRules.max_eta ?? undefined,
-      min_spice: spicy ? 4 : 0,
-      max_spice: mild ? 2 : 5,
-      limit: 12,
+      max_eta: rules.max_eta ?? undefined,
+      min_spice: minSpice,
+      max_spice: maxSpice,
+      limit: 25,
     })
   );
 
   const candidates: Array<{ menu: Menu; dish: DishInfo }> = [];
   for (const m of menus) {
     for (const d of m.dishes) {
-      candidates.push({ menu: m, dish: d });
+      if (!shown.has(d.id)) candidates.push({ menu: m, dish: d });
     }
   }
 
@@ -916,7 +952,9 @@ export async function runLocalGenieTurn(params: {
     onEvent({
       event: "reply",
       kind: "unavailable",
-      text: `I couldn’t find an open match in ${profile.city} that satisfies all your safety, spice, and budget rules. Try another dish or looser budget.`,
+      text: isMore
+        ? "That’s all the matches I found with your current preferences."
+        : `I couldn’t find an open match in ${profile.city} that satisfies all your safety, spice, and budget rules. Try another dish or looser budget.`,
     });
     onEvent({ event: "done" });
     return nextState;
@@ -934,16 +972,27 @@ export async function runLocalGenieTurn(params: {
   onEvent({ event: "suggestion", restaurant: best.menu.name, dish: best.dish });
 
   if (isSearchOnly) {
-    nextState.suggested = {
-      id: best.dish.id,
-      name: best.dish.name,
-      restaurantName: best.menu.name,
-      rules: extraRules,
-    };
+    const kitchens = new Set<string>();
+    const firstPicks: typeof candidates = [];
+    const remaining: typeof candidates = [];
+    for (const candidate of candidates) {
+      const kitchen = candidate.menu.id;
+      (kitchens.has(kitchen) ? remaining : firstPicks).push(candidate);
+      kitchens.add(kitchen);
+    }
+    const options = [...firstPicks, ...remaining].slice(0, 3).map(({ menu, dish }) => ({
+      restaurant: menu.name,
+      dish,
+    }));
+    for (const { dish } of options) shown.add(dish.id);
+    nextState.lastSearch = { query, rules, qty, minSpice, maxSpice, shown: [...shown], options };
+    onEvent({ event: "suggestions", items: options, has_more: candidates.length > options.length });
     onEvent({
       event: "reply",
       kind: "suggestion",
-      text: `${best.dish.name} from ${best.menu.name} is ₹${best.dish.price} and takes about ${best.dish.eta_minutes} minutes.`,
+      text: options.length === 1
+        ? `${best.dish.name} from ${best.menu.name} is ₹${best.dish.price} and takes about ${best.dish.eta_minutes} minutes.`
+        : `Here are ${options.length}${isMore ? " more" : ""} options that match your preferences.`,
     });
     onEvent({ event: "done" });
     return nextState;

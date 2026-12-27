@@ -29,6 +29,8 @@ class Turn(TypedDict, total=False):
 MORE_PHRASES = {
     "more",
     "show more",
+    "show more options",
+    "more please",
     "more options",
     "more choices",
     "any more",
@@ -104,14 +106,22 @@ async def understand(s):
         )
     if text in ("no", "cancel", "never mind", "nevermind", "stop"):
         return answer("I’ve stopped here. Your cart is unchanged.", memory=memory, route="stop")
-    if text in MORE_PHRASES and memory.get("last_search"):
+    if text.rstrip("?").strip() in MORE_PHRASES:
+        if not memory.get("last_search"):
+            return answer(
+                "Which dish or cuisine should I look for?", "clarify", memory=memory, route="stop"
+            )
         saved = memory["last_search"]
         intent = Plan(
             action="search",
             query=saved.get("query", ""),
+            quantity=saved.get("quantity", 1),
             min_spice=saved.get("min_spice", 1),
             max_spice=saved.get("max_spice", 5),
-            constraints=Restrictions.model_validate(saved.get("rules") or {}),
+            constraints=combine(
+                Restrictions.model_validate(memory.get("dietary", {})),
+                Restrictions.model_validate(saved.get("rules") or {}),
+            ),
         )
         get_stream_writer()({"event": "usage", "attempts": [{"provider": "session_memory"}]})
         return {"intent": intent, "route": "act", "memory": memory, "is_more": True, "pick_index": 0}
@@ -135,7 +145,14 @@ async def understand(s):
         }
     options = memory.get("suggested_options") or []
     for idx, phrases in PICK_PATTERNS:
-        if text in phrases and len(options) >= idx:
+        if text in phrases:
+            if len(options) < idx:
+                return answer(
+                    "Which of the available dishes would you like to add?",
+                    "clarify",
+                    memory=memory,
+                    route="stop",
+                )
             chosen = options[idx - 1]
             intent = Plan(
                 action="order",
@@ -164,6 +181,10 @@ async def understand(s):
         )
     # New dietary exclusions persist for this conversation, including clarification turns.
     intent.query = clean_query(intent.query)
+    if intent.action == "search":
+        # A fresh search supersedes earlier cards even if it finds no results.
+        for key in ("shown_ids", "suggested_options", "suggested", "last_search"):
+            memory.pop(key, None)
     intent.constraints = combine(
         Restrictions.model_validate(memory.get("dietary", {})), intent.constraints
     )
@@ -226,7 +247,8 @@ async def approve(s, g):
         order = result["order"]
         get_stream_writer()({"event": "order", "order": order})
         clean_memory = {
-            k: v for k, v in memory.items() if k not in ("shown_ids", "suggested_options")
+            k: v for k, v in memory.items()
+            if k not in ("shown_ids", "suggested_options", "suggested", "last_search")
         }
         return answer(
             f"Order placed for ₹{order['total']}. Estimated delivery in {order['eta_minutes']} minutes.",
@@ -277,7 +299,8 @@ async def execute(s, g):
         and (
             (
                 action == "order"
-                and s["text"].lower().strip() in ("add that", "add it", "order that", "order it")
+                and s["text"].lower().strip().rstrip(".!")
+                in ("add that", "add it", "order that", "order it")
             )
             or (action == "set" and not cart["items"] and not intent.target)
         )
@@ -412,11 +435,12 @@ async def execute(s, g):
             "suggested_options": saved_options,
             "last_search": {
                 "query": intent.query,
+                "quantity": intent.quantity,
                 "min_spice": intent.min_spice,
                 "max_spice": intent.max_spice,
                 "rules": rules,
             },
-            "shown_ids": (prior_shown + [d["id"] for _, d in picks])[-60:],
+            "shown_ids": prior_shown + [d["id"] for _, d in picks],
         }
         if len(picks) == 1:
             suffix = " Say “more” for another option." if has_more else ""

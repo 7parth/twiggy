@@ -38,6 +38,8 @@ export function DietDot({
           "inline-flex h-4 w-4 items-center justify-center rounded-[4px] border-[1.5px]",
           color
         )}
+        role="img"
+        aria-label={label}
         title={label}
       >
         <span className={clsx("h-2 w-2 rounded-full", fill)} />

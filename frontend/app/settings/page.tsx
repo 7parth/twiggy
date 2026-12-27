@@ -179,8 +179,8 @@ function SettingsInner() {
     <AppShell>
       {/* Foochi blush welcome header */}
       <section className="blush-card mb-8 rounded-[34px] border border-[var(--blush-deep)] p-6 sm:p-8">
-        <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[var(--muted)]">
-          Profile & Safety Contract
+        <p className="text-xs font-semibold text-[var(--muted)]">
+          Profile and safety rules
         </p>
         <h1 className="font-display mt-1 text-3xl font-bold text-[var(--ink)] sm:text-4xl">
           Your dining guardrails
@@ -196,12 +196,12 @@ function SettingsInner() {
         {/* Editable Profile Form */}
         <form onSubmit={handleSave} className="cream-card space-y-6 rounded-[32px] p-6">
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-xs font-bold uppercase tracking-[0.1em] text-[var(--muted)]">
+            <label className="block text-xs font-semibold text-[var(--ink-soft)]">
               City
               <select
                 value={city}
                 onChange={(e) => handleCityChange(e.target.value as City)}
-                className="mt-2 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg)] px-4 py-3 text-sm font-semibold normal-case text-[var(--ink)]"
+                className="mt-2 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg)] px-4 py-3 text-sm font-semibold text-[var(--ink)]"
               >
                 {CITIES.map((c) => (
                   <option key={c} value={c}>
@@ -211,7 +211,7 @@ function SettingsInner() {
               </select>
             </label>
 
-            <label className="block text-xs font-bold uppercase tracking-[0.1em] text-[var(--muted)]">
+            <label className="block text-xs font-semibold text-[var(--ink-soft)]">
               Locality
               <select
                 value={locality}
@@ -219,7 +219,7 @@ function SettingsInner() {
                   setLocality(e.target.value);
                   setPlaceId(null);
                 }}
-                className="mt-2 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg)] px-4 py-3 text-sm font-semibold normal-case text-[var(--ink)]"
+                className="mt-2 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg)] px-4 py-3 text-sm font-semibold text-[var(--ink)]"
               >
                 {localityOptions.map((loc) => (
                   <option key={loc} value={loc}>
@@ -232,7 +232,7 @@ function SettingsInner() {
 
           {accountId && placesAvailable && (
             <div className="relative">
-              <label className="block text-xs font-bold uppercase tracking-[0.1em] text-[var(--muted)]">
+              <label className="block text-xs font-semibold text-[var(--ink-soft)]">
                 Address autocomplete (optional)
                 <div className="relative mt-2">
                   <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--apricot)]" />
@@ -240,8 +240,8 @@ function SettingsInner() {
                     type="text"
                     value={placeQuery}
                     onChange={(e) => handlePlaceSearch(e.target.value)}
-                    placeholder={`Search an address in ${city}…`}
-                    className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg)] py-3 pl-10 pr-4 text-sm font-medium normal-case text-[var(--ink)]"
+                    placeholder={`Search an address in ${city}...`}
+                    className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg)] py-3 pl-10 pr-4 text-sm font-medium text-[var(--ink)]"
                   />
                 </div>
               </label>
@@ -270,7 +270,7 @@ function SettingsInner() {
             </div>
           )}
 
-          <label className="block text-xs font-bold uppercase tracking-[0.1em] text-[var(--muted)]">
+          <label className="block text-xs font-semibold text-[var(--ink-soft)]">
             Delivery address note
             <input
               type="text"
@@ -280,12 +280,12 @@ function SettingsInner() {
                 setPlaceId(null);
               }}
               placeholder="Flat / street / landmark"
-              className="mt-2 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg)] px-4 py-3 text-sm font-medium normal-case text-[var(--ink)]"
+              className="mt-2 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg)] px-4 py-3 text-sm font-medium text-[var(--ink)]"
             />
           </label>
 
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.1em] text-[var(--muted)]">
+            <p className="text-xs font-semibold text-[var(--ink-soft)]">
               Diet (Jain ⊂ Veg ⊂ Egg ⊂ Non-veg)
             </p>
             <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
@@ -313,7 +313,7 @@ function SettingsInner() {
           </div>
 
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.1em] text-[var(--muted)]">
+            <p className="text-xs font-semibold text-[var(--ink-soft)]">
               Allergen exclusions
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
@@ -338,7 +338,7 @@ function SettingsInner() {
             </div>
           </div>
 
-          <label className="block text-xs font-bold uppercase tracking-[0.1em] text-[var(--muted)]">
+          <label className="block text-xs font-semibold text-[var(--ink-soft)]">
             Default budget threshold (₹)
             <input
               type="number"
@@ -346,9 +346,9 @@ function SettingsInner() {
               max={100000}
               value={budget}
               onChange={(e) => setBudget(Number(e.target.value))}
-              className="mt-2 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg)] px-4 py-3 text-sm font-bold normal-case tabular-nums text-[var(--ink)]"
+              className="mt-2 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg)] px-4 py-3 text-sm font-bold tabular-nums text-[var(--ink)]"
             />
-            <span className="mt-1.5 block text-[11px] font-medium normal-case text-[var(--muted)]">
+            <span className="mt-1.5 block text-[11px] font-medium text-[var(--muted)]">
               Orders above this amount (or strictly above ₹2,000) always ask
               for a second confirmation.
             </span>
@@ -396,7 +396,7 @@ function SettingsInner() {
               <button
                 type="button"
                 onClick={handleGenerateToken}
-                className="btn-ink w-full rounded-full px-5 py-3 text-xs font-extrabold uppercase tracking-[0.12em] cursor-pointer"
+                className="btn-ink w-full rounded-full px-5 py-3 text-sm font-bold cursor-pointer"
               >
                 Generate 30-day MCP token
               </button>
@@ -404,7 +404,7 @@ function SettingsInner() {
               {newRawToken && (
                 <div className="rounded-2xl border border-[var(--sage-dark)]/30 bg-[var(--sage-tint)] p-4">
                   <p className="text-xs font-bold text-[var(--sage-dark)]">
-                    Copy now — this token won&apos;t be shown again
+                    Copy now. This token won&apos;t be shown again.
                   </p>
                   <div className="mt-2 flex items-center gap-2">
                     <code className="flex-1 truncate rounded-xl bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] border border-[var(--border)]">
@@ -461,8 +461,8 @@ function SettingsInner() {
 
           <div className="mt-auto rounded-[24px] bg-[var(--ink)] p-4 text-[var(--bg)]">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--sage)]">
-                Streamable HTTP · MCP Inspector
+              <span className="text-xs font-semibold text-[var(--sage)]">
+                Streamable HTTP, MCP Inspector
               </span>
               <button
                 type="button"

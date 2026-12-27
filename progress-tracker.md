@@ -6,6 +6,9 @@
 
 ## Latest changes
 
+- Added a root `npm run dev` command to start Next.js, FastAPI and MCP together. The local MCP server was missing on port 8001 when signed-in Genie reported an ordering service error. Restarted it for the current session.
+- Updated guest Genie to show up to three dishes and skip previously shown IDs on “More”. Both modes retain the search filters and quantity when paging. Only the newest reply has active recommendation buttons.
+- Manual review pending for the new launcher, peanut-free dosa search and “More” after a vegetarian search under ₹500. No tests or builds were run for these changes.
 - Connected Next.js and FastAPI to Neon Auth. Guest carts and signed-in accounts keep separate state.
 - Added Gemini and Sarvam to the provider fallback sequence alongside Groq and NVIDIA NIM.
 - Smoothed homepage transitions and adjusted desktop and mobile image placement.

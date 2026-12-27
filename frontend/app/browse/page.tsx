@@ -188,8 +188,8 @@ function BrowseContent() {
       {/* Header & Search */}
       <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
-          <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[var(--sage-dark)]">
-            {profile.city} · Open Kitchens
+          <p className="text-xs font-semibold text-[var(--sage-dark)]">
+            Open kitchens in {profile.city}
           </p>
           <h1 className="font-display mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
             Browse safe menus
@@ -209,10 +209,11 @@ function BrowseContent() {
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
             <input
               type="search"
+              aria-label="Search dishes, cuisines, or kitchens"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search dosa, paneer, biryani…"
-              className="w-full rounded-full border border-[var(--border-strong)] bg-[var(--surface)] py-2.5 pl-10 pr-4 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--sage-dark)] focus:outline-none focus:ring-2 focus:ring-[var(--sage)]/20"
+              placeholder="Search dosa, paneer, biryani..."
+              className="w-full rounded-full border border-[var(--border-strong)] bg-[var(--surface)] py-2.5 pl-10 pr-4 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus-visible:border-[var(--sage-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sage-dark)]"
             />
           </div>
           <button
@@ -549,8 +550,8 @@ function BrowseContent() {
                       className="h-16 w-16 rounded-full object-cover shadow-md"
                     />
                     <div>
-                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--sage-dark)]">
-                        {openMenu.cuisine} · {openMenu.is_open ? "Open" : "Closed"}
+                      <p className="text-xs font-semibold text-[var(--sage-dark)]">
+                        {openMenu.cuisine}, {openMenu.is_open ? "open" : "closed"}
                       </p>
                       <h2 className="font-display text-2xl font-bold text-[var(--ink)]">
                         {openMenu.name}
@@ -597,9 +598,11 @@ function BrowseContent() {
                         <h3 className="mt-1.5 text-base font-bold text-[var(--ink)]">
                           {dish.name}
                         </h3>
-                        <p className="mt-0.5 text-xs text-[var(--muted)] tabular-nums">
-                          {formatRupees(dish.price)} · Prep {dish.prep_minutes}m · ETA{" "}
-                          {dish.eta_minutes}m · ★ {dish.rating.toFixed(1)}
+                        <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--muted)] tabular-nums">
+                          <span>{formatRupees(dish.price)}</span>
+                          <span>Prep {dish.prep_minutes}m</span>
+                          <span>ETA {dish.eta_minutes}m</span>
+                          <span>★ {dish.rating.toFixed(1)}</span>
                         </p>
                         {dish.allergens.length > 0 && (
                           <div className="mt-1.5 flex flex-wrap gap-1">

@@ -27,7 +27,7 @@ export function OrderStepper({
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between text-xs font-semibold">
-        <span className="text-[var(--sage-dark)] uppercase tracking-wider">
+        <span className="text-[var(--sage-dark)]">
           {ORDER_STAGES[Math.max(0, currentIndex)]?.label ?? order.status}
         </span>
         <span className="inline-flex items-center gap-1 text-[var(--muted)] tabular-nums">
@@ -57,7 +57,7 @@ export function OrderStepper({
                 />
                 <div
                   className={clsx(
-                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-[10px] font-bold transition-all",
+                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-[10px] font-bold transition-colors",
                     done &&
                       "border-[var(--sage-dark)] bg-[var(--sage)] text-[#10241A]",
                     active &&

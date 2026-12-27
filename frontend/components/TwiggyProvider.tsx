@@ -176,7 +176,7 @@ function CommerceProvider({
 
   const localGenieRef = useRef<LocalGenieState>({
     pending: null,
-    suggested: null,
+    lastSearch: null,
     orderId: null,
     dietary: { diet: null, allergens: [] },
   });
@@ -824,7 +824,7 @@ function CommerceProvider({
     if (accountId) window.sessionStorage.removeItem(`twiggy_chat_${accountId}`);
     localGenieRef.current = {
       pending: null,
-      suggested: null,
+      lastSearch: null,
       orderId: ordersRef.current[0]?.order_id ?? null,
       dietary: { diet: null, allergens: [] },
     };

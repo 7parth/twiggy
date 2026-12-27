@@ -80,8 +80,8 @@ export default function OrdersPage() {
     <AppShell>
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[var(--sage-dark)]">
-            Live Order Simulator
+          <p className="text-xs font-semibold text-[var(--sage-dark)]">
+            Live order simulator
           </p>
           <h1 className="font-display mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
             Your orders
@@ -131,7 +131,7 @@ export default function OrdersPage() {
                   <div className="space-y-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
+                        <p className="text-xs font-semibold text-[var(--muted)]">
                           Order #{order.order_id.slice(0, 8)}
                         </p>
                         <h2 className="font-display mt-0.5 text-2xl font-bold text-[var(--ink)] tabular-nums">
@@ -187,7 +187,7 @@ export default function OrdersPage() {
 
                   <div className="space-y-4">
                     <div className="rounded-[24px] bg-[var(--bg)] p-4 border border-[var(--border)]">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
+                      <p className="text-xs font-semibold text-[var(--muted)]">
                         Items
                       </p>
                       <ul className="mt-2.5 space-y-2 text-sm">
@@ -208,7 +208,7 @@ export default function OrdersPage() {
                     </div>
 
                     <div className="rounded-[24px] bg-[var(--bg)] p-4 border border-[var(--border)]">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
+                      <p className="text-xs font-semibold text-[var(--muted)]">
                         Timeline
                       </p>
                       <ul className="mt-2.5 space-y-2 text-xs">

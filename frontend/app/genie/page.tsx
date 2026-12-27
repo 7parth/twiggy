@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ChefHat,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -11,7 +12,6 @@ import {
   RefreshCw,
   Send,
   ShieldAlert,
-  Sparkles,
   SquarePen,
   Terminal,
   XCircle,
@@ -133,14 +133,14 @@ function PreviewCard({
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--sage-dark)]">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--sage-dark)]">
           {preview.again ? (
             <>
               <ShieldAlert className="h-3.5 w-3.5 text-[var(--danger)]" />
               <span className="text-[var(--danger)]">Second confirmation required</span>
             </>
           ) : (
-            "Order preview · waiting for yes"
+            "Order preview, waiting for yes"
           )}
         </span>
         <span
@@ -256,7 +256,7 @@ export default function GeniePage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--bg)]/55 px-5 py-4">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--sage)] text-[#10241A] shadow-xs">
-                <Sparkles className="h-5 w-5" />
+                <ChefHat className="h-5 w-5" />
               </div>
               <div>
                 <h1 className="font-display text-xl font-bold leading-none text-[var(--ink)]">
@@ -336,7 +336,7 @@ export default function GeniePage() {
           >
             {messages.length <= 1 && (
               <div className="rounded-[26px] bg-[var(--blush)]/45 p-5 border border-[var(--blush-deep)]/60">
-                <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[var(--muted)]">
+                <p className="text-xs font-semibold text-[var(--muted)]">
                   Try asking
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -417,7 +417,7 @@ export default function GeniePage() {
                               </span>
                             </div>
                           </div>
-                          {msg.kind === "suggestion" && (
+                          {msg === messages[messages.length - 1] && msg.kind === "suggestion" && (
                             <button
                               type="button"
                               onClick={() =>
@@ -437,7 +437,7 @@ export default function GeniePage() {
                           )}
                         </div>
                       ))}
-                      {msg.kind === "suggestion" && msg.hasMoreSuggestions && (
+                      {msg === messages[messages.length - 1] && msg.kind === "suggestion" && msg.hasMoreSuggestions && (
                         <button
                           type="button"
                           onClick={() => submit("more")}
@@ -479,7 +479,7 @@ export default function GeniePage() {
                   )}
 
                   {msg.role === "assistant" && msg.providerLabel && (
-                    <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]/80">
+                    <p className="mt-2 text-[11px] font-medium text-[var(--muted)]">
                       {msg.providerLabel}
                     </p>
                   )}
@@ -496,14 +496,15 @@ export default function GeniePage() {
             }}
             className="border-t border-[var(--border)] bg-[var(--bg)]/55 p-4"
           >
-            <div className="flex items-end gap-2.5 rounded-[26px] border border-[var(--border-strong)] bg-[var(--surface)] p-2 pl-4 focus-within:border-[var(--sage-dark)] focus-within:ring-2 focus-within:ring-[var(--sage)]/25">
+            <div className="flex items-end gap-2.5 rounded-[26px] border border-[var(--border-strong)] bg-[var(--surface)] p-2 pl-2.5 focus-within:border-[var(--sage-dark)]">
               <textarea
                 rows={1}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Ask Genie — e.g. 'make it two' or 'swap for something less spicy'…"
-                className="max-h-28 flex-1 resize-none bg-transparent py-2 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
+                aria-label="Message Genie"
+                placeholder="Ask Genie, e.g. 'make it two' or 'swap for something less spicy'"
+                className="max-h-28 flex-1 resize-none rounded-2xl bg-transparent px-2 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--sage-dark)]"
                 disabled={isStreaming}
               />
               <button

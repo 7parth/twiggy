@@ -4,7 +4,6 @@ import React, { useMemo } from "react";
 import Link from "next/link";
 import { SCENE_STOPS, useStoryMotion } from "./useStoryMotion";
 import {
-  ArrowRight,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -14,8 +13,8 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Terminal,
+  UtensilsCrossed,
 } from "lucide-react";
 import clsx from "clsx";
 import {
@@ -31,20 +30,20 @@ import { useTwiggy } from "./TwiggyProvider";
 
 // Layer labels mapped precisely to exploded-bowl.jpg (layers sit left of center)
 const LAYER_CALLOUTS = [
-  { label: "NAAN & HERBS · DIET LOCK", startX: 49, y: 25 },
-  { label: "SAFFRON SWIRL · SPICE 1–5", startX: 50, y: 34 },
-  { label: "PANEER TIKKA · ZERO ALLERGENS", startX: 52, y: 49 },
-  { label: "BASMATI · CONFIRMATION ID", startX: 50, y: 65 },
+  { label: "Naan & herbs: diet lock", startX: 49, y: 25 },
+  { label: "Saffron swirl: spice 1–5", startX: 50, y: 34 },
+  { label: "Paneer tikka: zero allergens", startX: 52, y: 49 },
+  { label: "Basmati: confirmation ID", startX: 50, y: 65 },
 ];
 
 // 6 plinth tags mapped precisely to lineup-bowls.jpg
 const LINEUP_TAGS = [
-  { label: "BIRYANI", cuisine: "Biryani", x: 9.8, y: 39 },
-  { label: "SOUTH INDIAN", cuisine: "South Indian", x: 26.2, y: 43 },
-  { label: "NORTH INDIAN", cuisine: "North Indian", x: 42.3, y: 34 },
-  { label: "STREET FOOD", cuisine: "Street Food", x: 57.6, y: 43 },
-  { label: "CHINESE", cuisine: "Chinese", x: 73.5, y: 40 },
-  { label: "HEALTHY", cuisine: "Healthy", x: 89.4, y: 43 },
+  { label: "Biryani", cuisine: "Biryani", x: 9.8, y: 39 },
+  { label: "South Indian", cuisine: "South Indian", x: 26.2, y: 43 },
+  { label: "North Indian", cuisine: "North Indian", x: 42.3, y: 34 },
+  { label: "Street Food", cuisine: "Street Food", x: 57.6, y: 43 },
+  { label: "Chinese", cuisine: "Chinese", x: 73.5, y: 40 },
+  { label: "Healthy", cuisine: "Healthy", x: 89.4, y: 43 },
 ];
 
 const SCENES = [
@@ -106,14 +105,14 @@ export function CinematicStory() {
           <div className="flex items-center gap-3">
             <Link href="/" className="inline-flex items-center gap-2">
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--bg)]">
-                <Sparkles className="h-4 w-4 text-[var(--sage)]" />
+                <UtensilsCrossed className="h-4 w-4 text-[var(--sage)]" />
               </span>
               <span className="font-display text-lg font-bold tracking-tight">
-                TWIGGY
+                Twiggy
               </span>
             </Link>
-            <span className="hidden rounded-full bg-[var(--surface)]/80 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--sage-dark)] border border-[var(--border)] sm:inline-flex">
-              {profile.city} · {profile.diet}
+            <span className="hidden rounded-full bg-[var(--surface)]/80 px-2.5 py-0.5 text-xs font-semibold text-[var(--sage-dark)] border border-[var(--border)] sm:inline-flex">
+              {profile.city}, {profile.diet}
             </span>
           </div>
 
@@ -132,33 +131,33 @@ export function CinematicStory() {
           <nav className="flex items-center gap-2 sm:gap-4" aria-label="Main">
             <Link
               href="/login"
-              className="hidden text-xs font-bold uppercase tracking-[0.14em] transition hover:text-[var(--sage-dark)] sm:inline"
+              className="hidden text-sm font-semibold transition hover:text-[var(--sage-dark)] sm:inline"
             >
               {mode === "live" ? "Account" : "Sign in"}
             </Link>
             <Link
               href="/browse"
-              className="hidden text-xs font-bold uppercase tracking-[0.14em] text-[var(--ink)] transition hover:text-[var(--sage-dark)] md:inline"
+              className="hidden text-sm font-semibold text-[var(--ink)] transition hover:text-[var(--sage-dark)] md:inline"
             >
               Menu
             </Link>
             <Link
               href="/orders"
-              className="hidden text-xs font-bold uppercase tracking-[0.14em] text-[var(--ink)] transition hover:text-[var(--sage-dark)] md:inline"
+              className="hidden text-sm font-semibold text-[var(--ink)] transition hover:text-[var(--sage-dark)] md:inline"
             >
               Orders
             </Link>
             <Link
               href="/settings"
-              className="hidden text-xs font-bold uppercase tracking-[0.14em] text-[var(--ink)] transition hover:text-[var(--sage-dark)] lg:inline"
+              className="hidden text-sm font-semibold text-[var(--ink)] transition hover:text-[var(--sage-dark)] lg:inline"
             >
               MCP
             </Link>
             <Link
               href="/genie"
-              className="btn-outline-ink rounded-full px-4 py-2 text-[11px] font-extrabold uppercase tracking-[0.14em]"
+              className="btn-outline-ink rounded-full px-4 py-2 text-xs font-bold"
             >
-              Order Now
+              Order now
             </Link>
             <Link
               href="/browse"
@@ -208,8 +207,8 @@ export function CinematicStory() {
           >
             {/* Left block */}
             <div className="story-lead absolute left-6 right-6 top-24 md:left-14 md:right-auto md:top-[28%] md:max-w-[340px]">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[var(--apricot)]">
-                01 — Safe AI Ordering
+              <p className="text-xs font-semibold text-[var(--apricot)]">
+                Safe AI ordering
               </p>
               <h1 className="font-display mt-3 text-[clamp(2.4rem,4.4vw,4.1rem)] font-bold leading-[0.98] tracking-[-0.02em] text-[var(--ink)]">
                 Cravings,
@@ -221,16 +220,15 @@ export function CinematicStory() {
               <div className="pointer-events-auto mt-6 hidden flex-wrap gap-3 md:flex">
                 <Link
                   href="/genie"
-                  className="btn-sage inline-flex items-center gap-2.5 rounded-full px-6 py-3.5 text-xs font-extrabold uppercase tracking-[0.14em]"
+                  className="btn-sage inline-flex items-center rounded-full px-6 py-3.5 text-sm font-bold"
                 >
                   Ask Genie
-                  <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   href="/browse"
-                  className="btn-outline-ink inline-flex items-center rounded-full px-5 py-3.5 text-xs font-bold uppercase tracking-[0.14em]"
+                  className="btn-outline-ink inline-flex items-center rounded-full px-5 py-3.5 text-sm font-bold"
                 >
-                  Browse Menu
+                  Browse menu
                 </Link>
               </div>
             </div>
@@ -244,20 +242,19 @@ export function CinematicStory() {
               </h2>
               <p className="mt-0 max-w-[320px] text-sm font-medium leading-relaxed text-[var(--ink-soft)] md:mt-4 md:text-[15px]">
                 Order from 120 kitchens across six cities through Genie or any
-                MCP assistant — with diet, allergen, budget, and confirmation
+                MCP assistant, with diet, allergen, budget, and confirmation
                 checks enforced in code.
               </p>
               <div className="pointer-events-auto mt-4 flex gap-2.5 md:hidden">
                 <Link
                   href="/genie"
-                  className="btn-sage inline-flex items-center gap-2 rounded-full px-5 py-3 text-xs font-extrabold uppercase tracking-[0.12em]"
+                  className="btn-sage inline-flex items-center rounded-full px-5 py-3 text-sm font-bold"
                 >
                   Ask Genie
-                  <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
                 <Link
                   href="/browse"
-                  className="btn-outline-ink inline-flex items-center rounded-full px-4 py-3 text-xs font-bold uppercase tracking-[0.12em]"
+                  className="btn-outline-ink inline-flex items-center rounded-full px-4 py-3 text-sm font-bold"
                 >
                   Menu
                 </Link>
@@ -271,8 +268,8 @@ export function CinematicStory() {
             inert={activeBeat !== 1}
           >
             <div className="story-layer-heading px-6 text-center">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[var(--apricot)]">
-                02 — The Guardrails
+              <p className="text-xs font-semibold text-[var(--apricot)]">
+                Guardrails
               </p>
               <h2 className="font-display mt-2 text-[clamp(1.8rem,3.6vw,3.15rem)] font-bold leading-none text-[var(--ink)]">
                 Safety in every layer.
@@ -296,8 +293,7 @@ export function CinematicStory() {
                     style={{ width: `${63 - item.startX}vw` }}
                   />
                   <span className="story-label flex items-center">
-                    <span className="ml-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--sage-dark)]" />
-                    <span className="ml-2 whitespace-nowrap rounded-full bg-[var(--surface)]/90 px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--ink)] border border-[var(--border)] shadow-xs">
+                    <span className="ml-2 whitespace-nowrap rounded-full bg-[var(--surface)]/92 px-3.5 py-1.5 text-xs font-semibold text-[var(--ink)] border border-[var(--border)] shadow-xs">
                       {item.label}
                     </span>
                   </span>
@@ -307,11 +303,11 @@ export function CinematicStory() {
 
             {/* Mobile compact guardrail chips below stage title */}
             <div className="mt-4 flex flex-wrap justify-center gap-1.5 px-4 md:hidden">
-              {["Diet Lock", "Zero Allergens", "Spice 1–5", "Confirm ID"].map(
+              {["Diet lock", "Zero allergens", "Spice 1–5", "Confirm ID"].map(
                 (label) => (
                   <span
                     key={label}
-                    className="rounded-full bg-[var(--surface)]/92 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.1em] text-[var(--ink)] border border-[var(--border)]"
+                    className="rounded-full bg-[var(--surface)]/92 px-3 py-1 text-[11px] font-semibold text-[var(--ink)] border border-[var(--border)]"
                   >
                     {label}
                   </span>
@@ -344,8 +340,8 @@ export function CinematicStory() {
             inert={activeBeat !== 2}
           >
             <div className="absolute left-6 right-6 top-24 max-w-md md:left-14 md:top-[26%]">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[var(--apricot)]">
-                03 — Genie & Remote MCP
+              <p className="text-xs font-semibold text-[var(--apricot)]">
+                Genie and remote MCP
               </p>
               <h2 className="font-display mt-3 text-[clamp(2.2rem,4vw,3.6rem)] font-bold leading-[0.98] text-[var(--ink)]">
                 Ask once.
@@ -354,18 +350,18 @@ export function CinematicStory() {
               </h2>
               <p className="mt-4 hidden text-[15px] font-medium leading-relaxed text-[var(--ink-soft)] md:block">
                 Genie calls the exact same eight Streamable HTTP tools exposed to
-                Claude, Cursor, and MCP Inspector — and never places an order
+                Claude, Cursor, and MCP Inspector. It never places an order
                 without your explicit approval.
               </p>
 
               {/* Tactile mini MCP trace card */}
               <div className="mt-5 rounded-[24px] border border-[var(--border)] bg-[var(--surface)]/92 p-4 shadow-[var(--shadow-card)] backdrop-blur-md">
-                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--muted)]">
+                <div className="flex items-center justify-between text-xs font-semibold text-[var(--muted)]">
                   <span className="inline-flex items-center gap-1.5">
                     <Terminal className="h-3.5 w-3.5 text-[var(--sage-dark)]" />
-                    Live Tool Chain
+                    Live tool chain
                   </span>
-                  <span className="text-[var(--sage-dark)]">8 Tools</span>
+                  <span className="text-[var(--sage-dark)]">8 tools</span>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
                   {[
@@ -409,22 +405,21 @@ export function CinematicStory() {
                     every craving.
                   </h2>
                   <p className="font-display mt-1 text-xl italic text-[var(--muted)]">
-                    120 kitchens · 6 cities · zero surprises.
+                    120 kitchens across 6 cities, zero surprises.
                   </p>
                 </div>
                 <div className="pointer-events-auto flex flex-wrap gap-3">
                   <Link
                     href="/genie"
-                    className="btn-sage inline-flex items-center gap-2 rounded-full px-6 py-3.5 text-xs font-extrabold uppercase tracking-[0.14em]"
+                    className="btn-sage inline-flex items-center rounded-full px-6 py-3.5 text-sm font-bold"
                   >
                     Open Genie
-                    <ArrowRight className="h-4 w-4" />
                   </Link>
                   <Link
                     href="/browse"
-                    className="btn-outline-ink inline-flex items-center rounded-full bg-[var(--surface)]/80 px-5 py-3.5 text-xs font-bold uppercase tracking-[0.14em]"
+                    className="btn-outline-ink inline-flex items-center rounded-full bg-[var(--surface)]/80 px-5 py-3.5 text-sm font-bold"
                   >
-                    Explore All
+                    Explore all
                   </Link>
                 </div>
               </div>
@@ -443,7 +438,7 @@ export function CinematicStory() {
                     "--delay": `${170 + idx * 40}ms`,
                   } as React.CSSProperties}
                 >
-                  <span className="whitespace-nowrap rounded-full bg-[var(--surface)]/90 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--ink)] border border-[var(--border)] shadow-xs transition group-hover:bg-[var(--sage)] group-hover:border-[var(--sage-dark)]">
+                  <span className="whitespace-nowrap rounded-full bg-[var(--surface)]/92 px-3 py-1 text-[11px] font-bold text-[var(--ink)] border border-[var(--border)] shadow-xs transition group-hover:bg-[var(--sage)] group-hover:border-[var(--sage-dark)]">
                     {tag.label}
                   </span>
                   <span className="h-5 w-[1.5px] bg-[var(--ink)]/55 transition group-hover:bg-[var(--sage-dark)]" />
@@ -474,8 +469,8 @@ export function CinematicStory() {
       <section className="mx-auto max-w-[1380px] px-4 py-20 sm:px-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[var(--sage-dark)]">
-              Safe Picks in {profile.city}
+            <p className="text-xs font-semibold text-[var(--sage-dark)]">
+              Safe picks in {profile.city}
             </p>
             <h2 className="font-display mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
               Specials filtered for you
@@ -492,10 +487,9 @@ export function CinematicStory() {
           </div>
           <Link
             href="/browse"
-            className="inline-flex items-center gap-2 text-sm font-bold text-[var(--sage-dark)] hover:underline"
+            className="inline-flex items-center text-sm font-bold text-[var(--sage-dark)] hover:underline"
           >
             Browse full catalogue
-            <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
@@ -522,7 +516,7 @@ export function CinematicStory() {
           {featuredPicks.map(({ restaurantId, restaurantName, cuisine, dish }) => (
             <article
               key={dish.id}
-              className="blush-card group relative flex flex-col overflow-hidden rounded-[32px] p-5 border border-[var(--blush-deep)]/60 transition hover:-translate-y-1 hover:shadow-[var(--shadow-soft)]"
+              className="blush-card group relative flex flex-col overflow-hidden rounded-[32px] p-5 border border-[var(--blush-deep)]/60 transition-colors hover:border-[var(--blush-deep)] hover:shadow-[var(--shadow-soft)]"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="rounded-full bg-[var(--surface)]/85 px-3 py-1 text-[11px] font-bold text-[var(--ink-soft)] border border-[var(--border)]">
@@ -535,7 +529,7 @@ export function CinematicStory() {
                 <img
                   src={getCuisineImage(cuisine)}
                   alt={dish.name}
-                  className="h-48 w-48 rounded-full object-cover shadow-[0_18px_36px_-18px_rgba(31,27,24,0.45)] transition duration-500 group-hover:scale-105"
+                  className="h-48 w-48 rounded-full object-cover shadow-[0_18px_36px_-18px_rgba(31,27,24,0.45)]"
                 />
               </div>
 
@@ -582,11 +576,11 @@ export function CinematicStory() {
       {/* ================== GUARDRAIL ARCHITECTURE SECTION ================== */}
       <section className="mx-auto max-w-[1380px] px-4 pb-20 sm:px-8">
         <div className="rounded-[36px] border border-[var(--border)] bg-[var(--surface)] p-8 sm:p-12 shadow-[var(--shadow-card)]">
-          <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[var(--apricot)]">
-            Built For Trust
+          <p className="text-xs font-semibold text-[var(--apricot)]">
+            Built for trust
           </p>
           <h2 className="font-display mt-2 max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl">
-            Guardrails live in code — never just in the system prompt.
+            Guardrails live in code, never just in the system prompt.
           </h2>
 
           <div className="mt-10 grid gap-6 md:grid-cols-3">
@@ -647,9 +641,9 @@ export function CinematicStory() {
                 : "Exploring local preview. Sign in to save your preferences and orders."}
             </p>
           </div>
-          <div className="flex flex-wrap gap-5 text-xs font-bold uppercase tracking-[0.12em] text-[var(--ink-soft)]">
+          <div className="flex flex-wrap gap-5 text-sm font-semibold text-[var(--ink-soft)]">
             <Link href="/genie" className="hover:text-[var(--sage-dark)]">
-              Genie Chat
+              Genie chat
             </Link>
             <Link href="/browse" className="hover:text-[var(--sage-dark)]">
               Browse
@@ -658,7 +652,7 @@ export function CinematicStory() {
               Orders
             </Link>
             <Link href="/settings" className="hover:text-[var(--sage-dark)]">
-              Profile & MCP
+              Profile &amp; MCP
             </Link>
             <Link href="/login" className="hover:text-[var(--sage-dark)]">
               {mode === "live" ? "Account" : "Sign in"}
@@ -670,7 +664,7 @@ export function CinematicStory() {
       {/* Fixed bottom-right Genie orb */}
       <Link
         href="/genie"
-        className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--sage)] text-[#10241A] shadow-[0_14px_30px_-8px_rgba(37,100,69,0.5)] transition hover:scale-105 hover:bg-[var(--sage-hover)]"
+        className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--sage)] text-[#10241A] shadow-[0_12px_28px_-10px_rgba(31,27,24,0.38)] transition-[background-color,transform] hover:bg-[var(--sage-hover)] active:scale-95"
         aria-label="Open Genie Assistant"
         title="Ask Genie"
       >

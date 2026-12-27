@@ -43,17 +43,21 @@ export default function OnboardingPage() {
     <AppShell>
       <div className="mx-auto max-w-2xl py-8">
         <div className="cream-card rounded-[36px] p-7 sm:p-10">
-          <div className="flex items-center justify-center gap-2">
+          <div
+            className="flex items-center justify-center gap-2"
+            role="img"
+            aria-label={`Step ${step + 1} of 3`}
+          >
             {[0, 1, 2].map((idx) => (
               <span
                 key={idx}
                 className={clsx(
-                  "h-2 rounded-full transition-[width,background-color] duration-300",
+                  "h-2 w-2.5 rounded-full transition-colors duration-300",
                   step === idx
-                    ? "w-8 bg-[var(--sage)]"
+                    ? "bg-[var(--sage)]"
                     : idx < step
-                      ? "w-4 bg-[var(--sage-dark)]"
-                      : "w-2 bg-[var(--ink)]/15"
+                      ? "bg-[var(--sage-dark)]"
+                      : "bg-[var(--ink)]/15"
                 )}
               />
             ))}
@@ -70,7 +74,7 @@ export default function OnboardingPage() {
                 Diverse &amp; safe food
               </h1>
               <p className="mx-auto mt-2 max-w-md text-sm text-[var(--muted)]">
-                Pick your diet once — Jain, Veg, Eggetarian, or Non-veg. Genie
+                Pick your diet once: Jain, Veg, Eggetarian, or Non-veg. Genie
                 enforces it in code on every search and checkout.
               </p>
               <div className="mt-6 grid gap-2.5 text-left sm:grid-cols-2">

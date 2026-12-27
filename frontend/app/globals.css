@@ -48,6 +48,18 @@ html {
   background: var(--bg);
   color: var(--ink);
   scroll-behavior: auto;
+  color-scheme: light;
+  accent-color: var(--sage-dark);
+}
+
+::selection {
+  background: var(--blush-deep);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--sage-dark);
+  outline-offset: 2px;
 }
 
 html.lenis,
@@ -62,6 +74,7 @@ html.lenis body {
 body {
   background: var(--bg);
   color: var(--ink);
+  caret-color: var(--sage-dark);
   font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
@@ -101,17 +114,17 @@ body {
 .btn-sage {
   background: var(--sage);
   color: #10241a;
-  transition: transform 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+  transition: background-color 180ms ease, box-shadow 180ms ease, transform 120ms ease;
 }
 
-.btn-sage:hover:not(:disabled) {
+.btn-sage:hover:not(:disabled),
+.btn-sage:focus-visible:not(:disabled) {
   background: var(--sage-hover);
-  box-shadow: 0 10px 24px -10px rgba(37, 100, 69, 0.5);
-  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -12px rgba(31, 27, 24, 0.35);
 }
 
 .btn-sage:active:not(:disabled) {
-  transform: translateY(0);
+  transform: scale(0.98);
 }
 
 .btn-sage:disabled {
@@ -122,25 +135,33 @@ body {
 .btn-ink {
   background: var(--ink);
   color: var(--bg);
-  transition: transform 180ms ease, background-color 180ms ease;
+  transition: background-color 180ms ease, transform 120ms ease;
 }
 
-.btn-ink:hover:not(:disabled) {
+.btn-ink:hover:not(:disabled),
+.btn-ink:focus-visible:not(:disabled) {
   background: #332c27;
-  transform: translateY(-1px);
+}
+
+.btn-ink:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .btn-outline-ink {
   border: 1.5px solid var(--ink);
   color: var(--ink);
   background: transparent;
-  transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
+  transition: background-color 180ms ease, color 180ms ease, transform 120ms ease;
 }
 
-.btn-outline-ink:hover:not(:disabled) {
+.btn-outline-ink:hover:not(:disabled),
+.btn-outline-ink:focus-visible:not(:disabled) {
   background: var(--ink);
   color: var(--bg);
-  transform: translateY(-1px);
+}
+
+.btn-outline-ink:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 /* Custom warm subtle scrollbar */

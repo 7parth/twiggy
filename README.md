@@ -17,20 +17,27 @@ PYTHONPATH=backend uv run python -m app.seed
 
 The local helper creates a private Unix-socket cluster with databases `twiggy` and `twiggy_test` and writes a private `.env` with independent random service secrets if absent. To use **Neon Postgres** instead, set `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct, used by Alembic) in `.env`. The seed upserts catalogue rows by original ID and never resets user data.
 
-Start FastAPI (port `8000`) and the MCP server (port `8001`) together from the root:
+For local development, run these commands from the repository root. Stop any separate instances first. The launcher starts Next.js on port `3000`, FastAPI on `8000` and MCP on `8001` with automatic reload. Ctrl+C stops all three.
+
+```sh
+npm ci --prefix frontend  # first setup or after frontend dependencies change
+npm run dev
+```
+
+Signed-in Genie needs the MCP server even when sign-in and browsing work. If you prefer separate terminals, start just FastAPI and MCP together with this command.
 
 ```sh
 uv run python -m scripts.dev
 ```
 
-Or run them in separate terminals:
+Alternatively, start each Python service separately.
 
 ```sh
 PYTHONPATH=backend uv run uvicorn app.main:app --port 8000
 PYTHONPATH=backend:mcp-server/src uv run uvicorn twiggy_mcp.server:app --port 8001
 ```
 
-In another terminal, start the Next.js frontend (port `3000`):
+For either Python-only option, start the frontend in another terminal.
 
 ```sh
 cd frontend && npm ci && npm run dev
