@@ -22,24 +22,32 @@ _INITIAL_MCP_URL = settings.mcp_url
 
 
 def resolve_mcp_url() -> str:
-    # Read runtime-injected MCP_URL binding on Vercel while keeping
-    # monkeypatch.setattr(settings, "mcp_url", ...) working in tests/evals.
-    raw = (
-        settings.mcp_url
-        if settings.mcp_url != _INITIAL_MCP_URL
-        else (os.getenv("MCP_URL") or settings.mcp_url)
-    ).rstrip("/")
+    # Honor explicit overrides (tests/evals or local MCP_URL). On Vercel, avoid a
+    # circular service binding (backend -> mcp -> backend) by routing through the
+    # deployment's own /mcp rewrite using VERCEL_URL.
+    if settings.mcp_url != _INITIAL_MCP_URL:
+        raw = settings.mcp_url
+    elif os.getenv("MCP_URL"):
+        raw = os.environ["MCP_URL"]
+    elif os.getenv("VERCEL_URL"):
+        host = os.environ["VERCEL_URL"].split("://", 1)[-1].split("/", 1)[0]
+        raw = f"https://{host}/mcp"
+    else:
+        raw = settings.mcp_url
+    raw = raw.rstrip("/")
     return raw if raw.endswith("/mcp") else f"{raw}/mcp"
 
 
 @asynccontextmanager
 async def connection(token):
     initialized = False
+    headers = {"Authorization": "Bearer " + token}
+    bypass = os.getenv("VERCEL_AUTOMATION_BYPASS_SECRET")
+    if bypass:
+        headers["x-vercel-protection-bypass"] = bypass
     try:
         async with (
-            httpx.AsyncClient(
-                headers={"Authorization": "Bearer " + token}, timeout=25, trust_env=False
-            ) as http,
+            httpx.AsyncClient(headers=headers, timeout=25, trust_env=False) as http,
             streamable_http_client(resolve_mcp_url(), http_client=http) as (read, write, _),
             ClientSession(read, write) as session,
         ):

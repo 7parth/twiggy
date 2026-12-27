@@ -16,15 +16,7 @@
     "backend": {
       "root": ".",
       "framework": "fastapi",
-      "entrypoint": "backend.app.main:app",
-      "bindings": [
-        {
-          "type": "service",
-          "service": "mcp",
-          "format": "url",
-          "env": "MCP_URL"
-        }
-      ]
+      "entrypoint": "backend.app.main:app"
     },
     "mcp": {
       "root": ".",
