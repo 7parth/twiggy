@@ -1,6 +1,6 @@
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +26,13 @@ class Settings(BaseSettings):
     nvidia_api_key: SecretStr = SecretStr("")
     nvidia_model: str = ""
     simulation_scale: float = Field(default=60, gt=0)
+
+    @field_validator("mcp_url", mode="after")
+    @classmethod
+    def normalize_mcp_url(cls, value: str) -> str:
+        # Vercel service bindings inject a bare base URL without /mcp.
+        base = value.rstrip("/")
+        return base if base.endswith("/mcp") else f"{base}/mcp"
 
     @model_validator(mode="after")
     def neon_auth_defaults(self):

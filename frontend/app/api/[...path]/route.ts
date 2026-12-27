@@ -1,11 +1,6 @@
 import { NextRequest } from "next/server";
 import { auth } from "@/lib/auth/server";
 
-const BACKEND_URL = (process.env.BACKEND_URL ?? "http://127.0.0.1:8000").replace(
-  /\/+$/,
-  ""
-);
-
 async function proxy(
   req: NextRequest,
   context: { params: Promise<{ path: string[] }> }
@@ -15,7 +10,15 @@ async function proxy(
     return Response.json({ detail: "NOT_FOUND" }, { status: 404 });
   }
 
-  const targetUrl = new URL(`/api/${path.map(encodeURIComponent).join("/")}`, BACKEND_URL);
+  // Read BACKEND_URL inside the handler so Vercel service bindings resolve at runtime.
+  const backendBase = (process.env.BACKEND_URL ?? "http://127.0.0.1:8000").replace(
+    /\/+$/,
+    ""
+  );
+  const targetUrl = new URL(
+    `api/${path.map(encodeURIComponent).join("/")}`,
+    `${backendBase}/`
+  );
   req.nextUrl.searchParams.forEach((value, key) => {
     targetUrl.searchParams.append(key, value);
   });

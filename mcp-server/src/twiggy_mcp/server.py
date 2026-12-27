@@ -1,7 +1,9 @@
 """Stateless MCP adapter. Only the commerce service has database access."""
 
 import hashlib
+import os
 from typing import Literal
+from urllib.parse import urljoin
 from uuid import UUID
 
 import httpx
@@ -37,15 +39,46 @@ class Config(BaseSettings):
 
 
 config = Config()
+_INITIAL_COMMERCE_URL = config.commerce_url
+
+
+def resolve_commerce_url() -> str:
+    # Read runtime-injected COMMERCE_URL binding on Vercel while preserving
+    # direct config.commerce_url overrides used in evals/tests.
+    raw = (
+        config.commerce_url
+        if config.commerce_url != _INITIAL_COMMERCE_URL
+        else (os.getenv("COMMERCE_URL") or config.commerce_url)
+    )
+    return raw.rstrip("/") + "/"
+
+
+def _transport_security(cfg: Config) -> TransportSecuritySettings:
+    hosts = list(cfg.mcp_allowed_hosts)
+    origins = list(cfg.mcp_allowed_origins)
+    # TransportSecurityMiddleware checks exact host matches or `host:*`, not `*.vercel.app`.
+    for var in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+        raw = (os.getenv(var) or "").strip()
+        if not raw:
+            continue
+        host = raw.split("://", 1)[-1].split("/", 1)[0]
+        if host and host not in hosts:
+            hosts.append(host)
+        origin = f"https://{host}"
+        if host and origin not in origins:
+            origins.append(origin)
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=hosts,
+        allowed_origins=origins,
+    )
+
+
 server = FastMCP(
     "Twiggy",
     stateless_http=True,
     json_response=True,
-    transport_security=TransportSecuritySettings(
-        enable_dns_rebinding_protection=True,
-        allowed_hosts=config.mcp_allowed_hosts,
-        allowed_origins=config.mcp_allowed_origins,
-    ),
+    transport_security=_transport_security(config),
 )
 
 
@@ -64,10 +97,11 @@ class Authentication:
                 "x-service-key": config.service_secret.get_secret_value(),
             }
             try:
-                async with httpx.AsyncClient(
-                    base_url=config.commerce_url, timeout=20.0, trust_env=False
-                ) as client:
-                    response = await client.post("/api/internal/exchange", headers=headers)
+                async with httpx.AsyncClient(timeout=20.0, trust_env=False) as client:
+                    response = await client.post(
+                        urljoin(resolve_commerce_url(), "api/internal/exchange"),
+                        headers=headers,
+                    )
                     if response.is_success:
                         request.state.access_token = response.json()["access_token"]
                         return await self.app(scope, receive, send)
@@ -82,12 +116,11 @@ class Authentication:
 
 async def call(ctx, method, path, **kwargs):
     token = ctx.request_context.request.state.access_token
-    async with httpx.AsyncClient(
-        base_url=config.commerce_url, timeout=20.0, trust_env=False
-    ) as client:
+    async with httpx.AsyncClient(timeout=20.0, trust_env=False) as client:
         try:
+            target = urljoin(resolve_commerce_url(), f"api/{path.lstrip('/')}")
             response = await client.request(
-                method, "/api" + path, headers={"Authorization": "Bearer " + token}, **kwargs
+                method, target, headers={"Authorization": "Bearer " + token}, **kwargs
             )
         except httpx.HTTPError as e:
             raise ToolError("Commerce unavailable. Check current state before retrying.") from e

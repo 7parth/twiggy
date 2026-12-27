@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Check,
   Copy,
@@ -32,8 +32,7 @@ import type {
   PlaceSuggestion,
 } from "@/lib/types";
 
-const MCP_URL =
-  process.env.NEXT_PUBLIC_MCP_URL ?? "http://127.0.0.1:8001/mcp";
+const CONFIGURED_MCP_URL = process.env.NEXT_PUBLIC_MCP_URL ?? "";
 
 export default function SettingsPage() {
   const { profile } = useTwiggy();
@@ -168,7 +167,13 @@ function SettingsInner() {
     window.setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const inspectorSnippet = `npx @modelcontextprotocol/inspector@2.13.0 --cli ${MCP_URL} \\\n  --transport http --header "Authorization: Bearer ${newRawToken ?? "<YOUR_TW_TOKEN>"}" --method tools/list`;
+  const browserOrigin = useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => ""
+  );
+  const mcpUrl = CONFIGURED_MCP_URL || (browserOrigin ? `${browserOrigin}/mcp` : "/mcp");
+  const inspectorSnippet = `npx @modelcontextprotocol/inspector@2.13.0 --cli ${mcpUrl} \\\n  --transport http --header "Authorization: Bearer ${newRawToken ?? "<YOUR_TW_TOKEN>"}" --method tools/list`;
 
   return (
     <AppShell>

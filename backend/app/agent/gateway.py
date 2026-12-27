@@ -1,4 +1,5 @@
 import asyncio
+import os
 from contextlib import asynccontextmanager
 
 import httpx
@@ -17,6 +18,20 @@ class MCPUnavailable(Exception):
     """The initial handshake failed before any tool request was sent."""
 
 
+_INITIAL_MCP_URL = settings.mcp_url
+
+
+def resolve_mcp_url() -> str:
+    # Read runtime-injected MCP_URL binding on Vercel while keeping
+    # monkeypatch.setattr(settings, "mcp_url", ...) working in tests/evals.
+    raw = (
+        settings.mcp_url
+        if settings.mcp_url != _INITIAL_MCP_URL
+        else (os.getenv("MCP_URL") or settings.mcp_url)
+    ).rstrip("/")
+    return raw if raw.endswith("/mcp") else f"{raw}/mcp"
+
+
 @asynccontextmanager
 async def connection(token):
     initialized = False
@@ -25,7 +40,7 @@ async def connection(token):
             httpx.AsyncClient(
                 headers={"Authorization": "Bearer " + token}, timeout=25, trust_env=False
             ) as http,
-            streamable_http_client(settings.mcp_url, http_client=http) as (read, write, _),
+            streamable_http_client(resolve_mcp_url(), http_client=http) as (read, write, _),
             ClientSession(read, write) as session,
         ):
             async with asyncio.timeout(25):
