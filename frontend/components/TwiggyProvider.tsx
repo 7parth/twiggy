@@ -706,6 +706,12 @@ function CommerceProvider({
                   ...msg,
                   suggestion: { restaurant: event.restaurant, dish: event.dish },
                 };
+              case "suggestions":
+                return {
+                  ...msg,
+                  suggestions: event.items,
+                  hasMoreSuggestions: Boolean(event.has_more),
+                };
               case "cart":
                 setCart(event.cart);
                 return msg;

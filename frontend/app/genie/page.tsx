@@ -383,41 +383,68 @@ export default function GeniePage() {
                     </span>
                   ) : null}
 
-                  {/* Suggestion inline card */}
-                  {msg.suggestion && (
-                    <div className="blush-card-soft mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-[var(--blush-deep)] p-3.5">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <DietDot
-                            vegType={msg.suggestion.dish.veg_type}
-                            jainFriendly={msg.suggestion.dish.jain_friendly}
-                          />
-                          <p className="truncate text-sm font-bold text-[var(--ink)]">
-                            {msg.suggestion.dish.name}
-                          </p>
+                  {/* Suggestion inline card(s) */}
+                  {(msg.suggestions?.length ? msg.suggestions : msg.suggestion ? [msg.suggestion] : []).length > 0 && (
+                    <div className="mt-3 space-y-2.5">
+                      {(msg.suggestions?.length ? msg.suggestions : msg.suggestion ? [msg.suggestion] : []).map((item, idx) => (
+                        <div
+                          key={`${item.dish.id}-${idx}`}
+                          className="blush-card-soft flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-[var(--blush-deep)] p-3.5"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <DietDot
+                                vegType={item.dish.veg_type}
+                                jainFriendly={item.dish.jain_friendly}
+                              />
+                              <p className="truncate text-sm font-bold text-[var(--ink)]">
+                                {msg.suggestions && msg.suggestions.length > 1
+                                  ? `${idx + 1}. ${item.dish.name}`
+                                  : item.dish.name}
+                              </p>
+                            </div>
+                            <p className="mt-0.5 text-xs text-[var(--muted)]">
+                              {item.restaurant} ·{" "}
+                              <span className="tabular-nums">
+                                {formatRupees(item.dish.price)} ·{" "}
+                                {item.dish.eta_minutes} min
+                              </span>
+                            </p>
+                            <div className="mt-1.5 flex items-center gap-2">
+                              <SpiceMeter level={item.dish.spice_level} />
+                              <span className="rounded-full bg-[var(--sage-tint)] px-2 py-0.5 text-[10px] font-bold text-[var(--sage-dark)]">
+                                Safe match
+                              </span>
+                            </div>
+                          </div>
+                          {msg.kind === "suggestion" && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                submit(
+                                  msg.suggestions && msg.suggestions.length > 1
+                                    ? `add #${idx + 1}`
+                                    : "add that"
+                                )
+                              }
+                              disabled={isStreaming}
+                              className="btn-sage rounded-full px-4 py-2 text-xs font-extrabold cursor-pointer"
+                            >
+                              {msg.suggestions && msg.suggestions.length > 1
+                                ? "Add"
+                                : "Add that"}
+                            </button>
+                          )}
                         </div>
-                        <p className="mt-0.5 text-xs text-[var(--muted)]">
-                          {msg.suggestion.restaurant} ·{" "}
-                          <span className="tabular-nums">
-                            {formatRupees(msg.suggestion.dish.price)} ·{" "}
-                            {msg.suggestion.dish.eta_minutes} min
-                          </span>
-                        </p>
-                        <div className="mt-1.5 flex items-center gap-2">
-                          <SpiceMeter level={msg.suggestion.dish.spice_level} />
-                          <span className="rounded-full bg-[var(--sage-tint)] px-2 py-0.5 text-[10px] font-bold text-[var(--sage-dark)]">
-                            Safe match
-                          </span>
-                        </div>
-                      </div>
-                      {msg.kind === "suggestion" && (
+                      ))}
+                      {msg.kind === "suggestion" && msg.hasMoreSuggestions && (
                         <button
                           type="button"
-                          onClick={() => submit("add that")}
+                          onClick={() => submit("more")}
                           disabled={isStreaming}
-                          className="btn-sage rounded-full px-4 py-2 text-xs font-extrabold cursor-pointer"
+                          className="btn-outline-ink rounded-full px-4 py-1.5 text-xs font-bold cursor-pointer"
                         >
-                          Add that
+                          Show more options
                         </button>
                       )}
                     </div>

@@ -22,10 +22,70 @@ class Turn(TypedDict, total=False):
     route: str
     reply: str
     kind: str
+    is_more: bool
+    pick_index: int
+
+
+MORE_PHRASES = {
+    "more",
+    "show more",
+    "more options",
+    "more choices",
+    "any more",
+    "other options",
+    "any other options",
+    "another",
+    "another one",
+    "next",
+    "next option",
+    "next ones",
+    "something else",
+    "what else",
+    "else",
+    "different",
+    "different option",
+    "different options",
+}
+
+PICK_PATTERNS = (
+    (1, ("add #1", "add 1", "order #1", "order 1", "pick 1", "first one", "add the first one", "the first one")),
+    (2, ("add #2", "add 2", "order #2", "order 2", "pick 2", "second one", "add the second one", "the second one")),
+    (3, ("add #3", "add 3", "order #3", "order 3", "pick 3", "third one", "add the third one", "the third one")),
+)
 
 
 def answer(reply, kind="message", **changes):
     return {"reply": reply, "kind": kind, **changes}
+
+
+GENERIC_QUERY_WORDS = {
+    "veg",
+    "vegetarian",
+    "pure",
+    "jain",
+    "eggetarian",
+    "nonveg",
+    "non-veg",
+    "food",
+    "meal",
+    "meals",
+    "dish",
+    "dishes",
+    "item",
+    "items",
+    "option",
+    "options",
+    "choice",
+    "choices",
+    "best",
+    "something",
+    "anything",
+}
+
+
+def clean_query(query: str) -> str:
+    tokens = [t for t in query.strip().split() if t.lower() not in GENERIC_QUERY_WORDS]
+    return " ".join(tokens)
 
 
 async def understand(s):
@@ -44,6 +104,55 @@ async def understand(s):
         )
     if text in ("no", "cancel", "never mind", "nevermind", "stop"):
         return answer("I’ve stopped here. Your cart is unchanged.", memory=memory, route="stop")
+    if text in MORE_PHRASES and memory.get("last_search"):
+        saved = memory["last_search"]
+        intent = Plan(
+            action="search",
+            query=saved.get("query", ""),
+            min_spice=saved.get("min_spice", 1),
+            max_spice=saved.get("max_spice", 5),
+            constraints=Restrictions.model_validate(saved.get("rules") or {}),
+        )
+        get_stream_writer()({"event": "usage", "attempts": [{"provider": "session_memory"}]})
+        return {"intent": intent, "route": "act", "memory": memory, "is_more": True, "pick_index": 0}
+    if text in ("add that", "add it", "order that", "order it") and memory.get("suggested"):
+        chosen = memory["suggested"]
+        intent = Plan(
+            action="order",
+            query=chosen["name"],
+            constraints=combine(
+                Restrictions.model_validate(memory.get("dietary", {})),
+                Restrictions.model_validate(chosen.get("rules") or {}),
+            ),
+        )
+        get_stream_writer()({"event": "usage", "attempts": [{"provider": "session_memory"}]})
+        return {
+            "intent": intent,
+            "route": "act",
+            "memory": memory,
+            "is_more": False,
+            "pick_index": 0,
+        }
+    options = memory.get("suggested_options") or []
+    for idx, phrases in PICK_PATTERNS:
+        if text in phrases and len(options) >= idx:
+            chosen = options[idx - 1]
+            intent = Plan(
+                action="order",
+                query=chosen["name"],
+                constraints=combine(
+                    Restrictions.model_validate(memory.get("dietary", {})),
+                    Restrictions.model_validate(chosen.get("rules") or {}),
+                ),
+            )
+            get_stream_writer()({"event": "usage", "attempts": [{"provider": "session_memory"}]})
+            return {
+                "intent": intent,
+                "route": "act",
+                "memory": memory,
+                "is_more": False,
+                "pick_index": idx,
+            }
     try:
         intent, usage = await plan(s["text"], s["history"])
     except ValueError:
@@ -54,6 +163,7 @@ async def understand(s):
             route="stop",
         )
     # New dietary exclusions persist for this conversation, including clarification turns.
+    intent.query = clean_query(intent.query)
     intent.constraints = combine(
         Restrictions.model_validate(memory.get("dietary", {})), intent.constraints
     )
@@ -67,7 +177,7 @@ async def understand(s):
         return answer(
             "Which order would you like to check?", "clarify", memory=memory, route="stop"
         )
-    return {"intent": intent, "route": "act", "memory": memory}
+    return {"intent": intent, "route": "act", "memory": memory, "is_more": False, "pick_index": 0}
 
 
 def show_preview(preview, memory, again=False):
@@ -115,10 +225,13 @@ async def approve(s, g):
             return show_preview(result["preview"], memory, True)
         order = result["order"]
         get_stream_writer()({"event": "order", "order": order})
+        clean_memory = {
+            k: v for k, v in memory.items() if k not in ("shown_ids", "suggested_options")
+        }
         return answer(
             f"Order placed for ₹{order['total']}. Estimated delivery in {order['eta_minutes']} minutes.",
             "placed",
-            memory=memory | {"order_id": order["order_id"]},
+            memory=clean_memory | {"order_id": order["order_id"]},
         )
     except ToolRejected:
         return answer(
@@ -156,20 +269,30 @@ async def execute(s, g):
         return show_preview(await g.call("preview_order", constraints=rules), memory)
     cart = await g.call("view_cart")
     suggested = memory.get("suggested")
-    use_suggestion = suggested and (
-        (
-            action == "order"
-            and s["text"].lower().strip() in ("add that", "add it", "order that", "order it")
+    options = memory.get("suggested_options") or []
+    pick_index = s.get("pick_index") or 0
+    selected_option = options[pick_index - 1] if 1 <= pick_index <= len(options) else None
+    use_suggestion = bool(selected_option) or (
+        suggested
+        and (
+            (
+                action == "order"
+                and s["text"].lower().strip() in ("add that", "add it", "order that", "order it")
+            )
+            or (action == "set" and not cart["items"] and not intent.target)
         )
-        or (action == "set" and not cart["items"] and not intent.target)
     )
     if use_suggestion:
+        chosen = selected_option or suggested
         action = "order"
-        intent.query = suggested["name"]
+        intent.query = chosen["name"]
         intent.constraints = combine(
-            intent.constraints, Restrictions.model_validate(suggested["rules"])
+            intent.constraints, Restrictions.model_validate(chosen["rules"])
         )
         rules = intent.constraints.model_dump(exclude_none=True)
+        requested_id = chosen["id"]
+    else:
+        requested_id = None
     if action == "cart":
         get_stream_writer()({"event": "cart", "cart": cart})
         return answer(f"Your cart total is ₹{cart['total']}.", "cart")
@@ -200,6 +323,7 @@ async def execute(s, g):
             "query": intent.query,
             "min_spice": intent.min_spice,
             "max_spice": intent.max_spice,
+            "limit": 25 if action == "search" or use_suggestion else 10,
             **rules,
         }
         if intent.constraints.max_total:
@@ -208,7 +332,6 @@ async def execute(s, g):
                 return answer("Your cart leaves too little room within that limit.", "blocked")
             filters["max_price"] = remaining // intent.quantity
         menus = (await g.call("search_restaurants", **filters))["restaurants"]
-    requested_id = suggested["id"] if use_suggestion else None
     query = intent.query.casefold()
     candidates = [
         (m, d)
@@ -226,29 +349,100 @@ async def execute(s, g):
         and not set(intent.constraints.allergens).intersection(d["allergens"])
         and intent.min_spice <= d["spice_level"] <= intent.max_spice
     ]
+    is_more = bool(s.get("is_more")) and action == "search"
+    prior_shown = list(memory.get("shown_ids") or []) if is_more else []
+    if is_more and prior_shown:
+        seen = set(prior_shown)
+        candidates = [(m, d) for m, d in candidates if d["id"] not in seen]
     if not candidates:
+        if is_more:
+            return answer(
+                "That’s all the matching options I found right now. Try widening your budget, spice level, or cuisine for more choices.",
+                "unavailable",
+                memory=memory,
+            )
         return answer(
             "I couldn’t find a match that meets your preferences. Would you like a different dish?",
             "unavailable",
         )
-    menu, dish = min(
-        candidates,
+    candidates.sort(
         key=lambda pair: (
             pair[0]["id"] != cart["restaurant_id"],
             -pair[1]["rating"],
             pair[1]["eta_minutes"],
             pair[1]["price"],
             pair[1]["id"],
-        ),
-    )
-    get_stream_writer()({"event": "suggestion", "restaurant": menu["name"], "dish": dish})
-    if action == "search":
-        return answer(
-            f"{dish['name']} from {menu['name']} is ₹{dish['price']} and takes about {dish['eta_minutes']} minutes.",
-            "suggestion",
-            memory=memory | {"suggested": {"id": dish["id"], "name": dish["name"], "rules": rules}},
         )
+    )
+    if action == "search":
+        # Pick up to 3 diverse options, preferring distinct kitchens first.
+        picks = []
+        picked_restaurants = set()
+        picked_ids = set()
+        for pair in candidates:
+            if pair[0]["id"] not in picked_restaurants:
+                picks.append(pair)
+                picked_restaurants.add(pair[0]["id"])
+                picked_ids.add(pair[1]["id"])
+                if len(picks) == 3:
+                    break
+        if len(picks) < 3:
+            for pair in candidates:
+                if pair[1]["id"] not in picked_ids:
+                    picks.append(pair)
+                    picked_ids.add(pair[1]["id"])
+                    if len(picks) == 3:
+                        break
+        has_more = len(candidates) > len(picks)
+        menu, dish = picks[0]
+        get_stream_writer()({"event": "suggestion", "restaurant": menu["name"], "dish": dish})
+        get_stream_writer()(
+            {
+                "event": "suggestions",
+                "items": [{"restaurant": m["name"], "dish": d} for m, d in picks],
+                "has_more": has_more,
+            }
+        )
+        saved_options = [
+            {"id": d["id"], "name": d["name"], "restaurant": m["name"], "rules": rules}
+            for m, d in picks
+        ]
+        new_memory = memory | {
+            "suggested": {"id": dish["id"], "name": dish["name"], "rules": rules},
+            "suggested_options": saved_options,
+            "last_search": {
+                "query": intent.query,
+                "min_spice": intent.min_spice,
+                "max_spice": intent.max_spice,
+                "rules": rules,
+            },
+            "shown_ids": (prior_shown + [d["id"] for _, d in picks])[-60:],
+        }
+        if len(picks) == 1:
+            suffix = " Say “more” for another option." if has_more else ""
+            return answer(
+                f"{dish['name']} from {menu['name']} is ₹{dish['price']} and takes about {dish['eta_minutes']} minutes.{suffix}",
+                "suggestion",
+                memory=new_memory,
+            )
+        lines = [
+            f"{i}. {d['name']} from {m['name']} — ₹{d['price']} · {d['eta_minutes']} min"
+            for i, (m, d) in enumerate(picks, 1)
+        ]
+        footer = (
+            "Tap one to add it, or say “more” for additional options."
+            if has_more
+            else "Tap one to add it."
+        )
+        return answer(
+            f"Here are {len(picks)} matching options:\n" + "\n".join(lines) + f"\n{footer}",
+            "suggestion",
+            memory=new_memory,
+        )
+    menu, dish = candidates[0]
+    get_stream_writer()({"event": "suggestion", "restaurant": menu["name"], "dish": dish})
     memory.pop("suggested", None)
+    memory.pop("suggested_options", None)
     edit["dish_id"] = dish["id"]
     if cart["items"] and cart["restaurant_id"] != menu["id"]:
         edit["operation"] = "replace_restaurant"

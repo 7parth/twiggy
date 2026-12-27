@@ -199,6 +199,7 @@ export type ChatSseEvent =
   | { event: "tool_start"; name: McpToolName }
   | { event: "tool_end"; name: McpToolName; success: boolean }
   | { event: "suggestion"; restaurant: string; dish: DishInfo }
+  | { event: "suggestions"; items: { restaurant: string; dish: DishInfo }[]; has_more?: boolean }
   | { event: "cart"; cart: CartView }
   | { event: "preview"; cart: CartView; expires_at: string; again: boolean }
   | { event: "order"; order: OrderView }
@@ -222,6 +223,8 @@ export interface ChatMessage {
   tools?: ToolTraceItem[];
   providerLabel?: string;
   suggestion?: { restaurant: string; dish: DishInfo };
+  suggestions?: { restaurant: string; dish: DishInfo }[];
+  hasMoreSuggestions?: boolean;
   preview?: { cart: CartView; expires_at: string; again: boolean };
   order?: OrderView;
   createdAt: string;
