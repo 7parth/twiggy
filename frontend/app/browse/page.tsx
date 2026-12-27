@@ -30,7 +30,7 @@ import type { Allergen, Diet, Menu } from "@/lib/types";
 
 function BrowseContent() {
   const params = useSearchParams();
-  const { catalogue, profile, sessionToken, addOrEditCart } = useTwiggy();
+  const { catalogue, profile, accountId, addOrEditCart } = useTwiggy();
 
   const [query, setQuery] = useState(params.get("q") ?? "");
   const [cuisine, setCuisine] = useState<string | null>(params.get("cuisine"));
@@ -60,15 +60,15 @@ function BrowseContent() {
     minSpice,
     maxSpice,
   });
-  const loading = Boolean(sessionToken) && loadedFilterKey !== filterKey;
+  const loading = Boolean(accountId) && loadedFilterKey !== filterKey;
 
   useEffect(() => {
-    if (!sessionToken) return;
+    if (!accountId) return;
     let active = true;
     const key = filterKey;
     const timer = window.setTimeout(async () => {
       try {
-        const res = await fetchRestaurants(sessionToken, {
+        const res = await fetchRestaurants(accountId, {
           query: query.trim() || undefined,
           cuisine: cuisine ?? undefined,
           diet: extraDiet ?? undefined,
@@ -96,7 +96,7 @@ function BrowseContent() {
       window.clearTimeout(timer);
     };
   }, [
-    sessionToken,
+    accountId,
     filterKey,
     query,
     cuisine,
@@ -110,7 +110,7 @@ function BrowseContent() {
   ]);
 
   const menus = useMemo(() => {
-    if (sessionToken) return liveMenus;
+    if (accountId) return liveMenus;
     if (!catalogue) return [];
     return searchCatalogue(
       catalogue,
@@ -130,7 +130,7 @@ function BrowseContent() {
       false
     );
   }, [
-    sessionToken,
+    accountId,
     liveMenus,
     catalogue,
     profile,
@@ -147,13 +147,13 @@ function BrowseContent() {
 
   const handleOpenRestaurant = async (restId: string) => {
     const request = ++requestId.current;
-    if (!sessionToken) {
+    if (!accountId) {
       if (catalogue) setMenu(getFullMenu(catalogue, profile, restId));
       return;
     }
     setMenu("loading");
     try {
-      const result = await fetchMenu(sessionToken, restId);
+      const result = await fetchMenu(accountId, restId);
       if (requestId.current === request) setMenu(result);
     } catch {
       if (requestId.current === request) setMenu(null);

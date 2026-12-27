@@ -29,14 +29,14 @@ export class ApiError extends Error {
 async function request<T>(
   path: string,
   options: RequestInit = {},
-  token?: string | null
+  accountId?: string | null
 ): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
+  if (accountId) {
+    headers.set("X-Twiggy-User", accountId);
   }
   const response = await fetch(`/api${path}`, {
     ...options,
@@ -64,12 +64,12 @@ export function fetchLocalities(): Promise<LocalitiesMap> {
   return request<LocalitiesMap>("/localities");
 }
 
-export function fetchProfile(token: string): Promise<Profile> {
-  return request<Profile>("/profile", {}, token);
+export function fetchProfile(accountId: string): Promise<Profile> {
+  return request<Profile>("/profile", {}, accountId);
 }
 
 export function patchProfile(
-  token: string,
+  accountId: string,
   patch: Partial<Profile>,
   sessionToken?: string | null
 ): Promise<Profile> {
@@ -82,12 +82,12 @@ export function patchProfile(
       method: "PATCH",
       body: JSON.stringify(patch),
     },
-    token
+    accountId
   );
 }
 
 export function autocompletePlaces(
-  token: string,
+  accountId: string,
   body: { city: string; query: string; session_token: string }
 ): Promise<PlaceSuggestion[]> {
   return request<PlaceSuggestion[]>(
@@ -96,12 +96,12 @@ export function autocompletePlaces(
       method: "POST",
       body: JSON.stringify(body),
     },
-    token
+    accountId
   );
 }
 
 export function fetchRestaurants(
-  token: string,
+  accountId: string,
   filters: RestaurantFilters
 ): Promise<Results> {
   const params = new URLSearchParams();
@@ -127,19 +127,19 @@ export function fetchRestaurants(
   }
   if (filters.limit) params.set("limit", String(filters.limit));
   const qs = params.toString();
-  return request<Results>(`/restaurants${qs ? `?${qs}` : ""}`, {}, token);
+  return request<Results>(`/restaurants${qs ? `?${qs}` : ""}`, {}, accountId);
 }
 
-export function fetchMenu(token: string, restaurantId: string): Promise<Menu> {
-  return request<Menu>(`/restaurants/${encodeURIComponent(restaurantId)}/menu`, {}, token);
+export function fetchMenu(accountId: string, restaurantId: string): Promise<Menu> {
+  return request<Menu>(`/restaurants/${encodeURIComponent(restaurantId)}/menu`, {}, accountId);
 }
 
-export function fetchCart(token: string): Promise<CartView> {
-  return request<CartView>("/cart", {}, token);
+export function fetchCart(accountId: string): Promise<CartView> {
+  return request<CartView>("/cart", {}, accountId);
 }
 
 export function editCartItem(
-  token: string,
+  accountId: string,
   body: CartEditPayload
 ): Promise<CartView> {
   return request<CartView>(
@@ -148,12 +148,12 @@ export function editCartItem(
       method: "POST",
       body: JSON.stringify(body),
     },
-    token
+    accountId
   );
 }
 
 export function updateCartQuantity(
-  token: string,
+  accountId: string,
   dishId: string,
   quantity: number
 ): Promise<CartView> {
@@ -163,27 +163,27 @@ export function updateCartQuantity(
       method: "PATCH",
       body: JSON.stringify({ quantity }),
     },
-    token
+    accountId
   );
 }
 
 export function removeCartItem(
-  token: string,
+  accountId: string,
   dishId: string
 ): Promise<CartView> {
   return request<CartView>(
     `/cart/items/${encodeURIComponent(dishId)}`,
     { method: "DELETE" },
-    token
+    accountId
   );
 }
 
-export function clearCartApi(token: string): Promise<CartView> {
-  return request<CartView>("/cart", { method: "DELETE" }, token);
+export function clearCartApi(accountId: string): Promise<CartView> {
+  return request<CartView>("/cart", { method: "DELETE" }, accountId);
 }
 
 export function previewOrderApi(
-  token: string,
+  accountId: string,
   constraints?: Partial<Restrictions>
 ): Promise<Preview> {
   return request<Preview>(
@@ -192,12 +192,12 @@ export function previewOrderApi(
       method: "POST",
       body: JSON.stringify(constraints ?? {}),
     },
-    token
+    accountId
   );
 }
 
 export function placeOrderApi(
-  token: string,
+  accountId: string,
   confirmationId: string
 ): Promise<Placement> {
   return request<Placement>(
@@ -206,44 +206,44 @@ export function placeOrderApi(
       method: "POST",
       body: JSON.stringify({ confirmation_id: confirmationId }),
     },
-    token
+    accountId
   );
 }
 
-export function fetchOrders(token: string): Promise<OrderView[]> {
-  return request<OrderView[]>("/orders", {}, token);
+export function fetchOrders(accountId: string): Promise<OrderView[]> {
+  return request<OrderView[]>("/orders", {}, accountId);
 }
 
-export function fetchOrder(token: string, orderId: string): Promise<OrderView> {
-  return request<OrderView>(`/orders/${encodeURIComponent(orderId)}`, {}, token);
+export function fetchOrder(accountId: string, orderId: string): Promise<OrderView> {
+  return request<OrderView>(`/orders/${encodeURIComponent(orderId)}`, {}, accountId);
 }
 
 export function cancelOrderApi(
-  token: string,
+  accountId: string,
   orderId: string
 ): Promise<OrderView> {
   return request<OrderView>(
     `/orders/${encodeURIComponent(orderId)}/cancel`,
     { method: "POST" },
-    token
+    accountId
   );
 }
 
-export function listTokens(token: string): Promise<PersonalTokenInfo[]> {
-  return request<PersonalTokenInfo[]>("/tokens", {}, token);
+export function listTokens(accountId: string): Promise<PersonalTokenInfo[]> {
+  return request<PersonalTokenInfo[]>("/tokens", {}, accountId);
 }
 
-export function generateToken(token: string): Promise<GeneratedToken> {
-  return request<GeneratedToken>("/tokens", { method: "POST" }, token);
+export function generateToken(accountId: string): Promise<GeneratedToken> {
+  return request<GeneratedToken>("/tokens", { method: "POST" }, accountId);
 }
 
 export function revokeToken(
-  token: string,
+  accountId: string,
   tokenId: string
 ): Promise<{ revoked: boolean }> {
   return request<{ revoked: boolean }>(
     `/tokens/${encodeURIComponent(tokenId)}`,
     { method: "DELETE" },
-    token
+    accountId
   );
 }

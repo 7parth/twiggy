@@ -175,6 +175,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
     "Genie is still finishing your previous message. Please wait a moment.",
   UNAUTHENTICATED: "Sign in to continue.",
   INVALID_SESSION: "Your session expired. Please sign in again.",
+  AUTH_UNAVAILABLE: "Sign-in is temporarily unavailable. Please try again.",
+  BACKEND_UNAVAILABLE: "Could not reach Twiggy. Please try again.",
   ORDER_NOT_FOUND: "We couldn’t find that order on your account.",
   CONVERSATION_NOT_FOUND: "This conversation expired. Start a new chat.",
   TOKEN_NOT_FOUND: "That MCP token no longer exists.",

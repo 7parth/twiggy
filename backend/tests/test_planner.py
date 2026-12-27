@@ -9,14 +9,16 @@ from pydantic import SecretStr
 
 def test_provider_fallback(monkeypatch):
     calls = []
-    for key in ("groq", "nvidia"):
-        monkeypatch.setattr(settings, key + "_api_key", SecretStr("fake"))
-        monkeypatch.setattr(settings, key + "_model", "model")
+    seen_headers = {}
+    for key in ("groq", "google", "sarvam", "nvidia"):
+        monkeypatch.setattr(settings, key + "_api_key", SecretStr("fake-" + key))
+        monkeypatch.setattr(settings, key + "_model", "model-" + key)
 
     async def fake(self, url, **kwargs):
         calls.append(url)
+        seen_headers[url] = kwargs.get("headers") or {}
         req = httpx.Request("POST", url)
-        if len(calls) == 1:
+        if len(calls) < 4:
             return httpx.Response(429, request=req)
         function = {
             "name": "plan",
@@ -30,7 +32,12 @@ def test_provider_fallback(monkeypatch):
 
     monkeypatch.setattr(httpx.AsyncClient, "post", fake)
     result, usage = asyncio.run(plan("paneer under ₹300 without peanuts", []))
-    assert len(calls) == 2 and usage[0]["failed"] and usage[1]["provider"] == "nvidia"
+    assert len(calls) == 4
+    assert [u["provider"] for u in usage] == ["groq", "google", "sarvam", "nvidia"]
+    assert all(u.get("failed") for u in usage[:3]) and not usage[3].get("failed")
+    assert seen_headers["https://api.sarvam.ai/v2/chat/completions"] == {
+        "api-subscription-key": "fake-sarvam"
+    }
     assert result.constraints.max_total == 299 and result.constraints.allergens == ["peanut"]
 
 

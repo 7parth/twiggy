@@ -131,6 +131,12 @@ export function CinematicStory() {
 
           <nav className="flex items-center gap-2 sm:gap-4" aria-label="Main">
             <Link
+              href="/login"
+              className="hidden text-xs font-bold uppercase tracking-[0.14em] transition hover:text-[var(--sage-dark)] sm:inline"
+            >
+              {mode === "live" ? "Account" : "Sign in"}
+            </Link>
+            <Link
               href="/browse"
               className="hidden text-xs font-bold uppercase tracking-[0.14em] text-[var(--ink)] transition hover:text-[var(--sage-dark)] md:inline"
             >
@@ -638,7 +644,7 @@ export function CinematicStory() {
             <p className="mt-1 text-xs text-[var(--muted)]">
               {mode === "live"
                 ? "Connected to live FastAPI Commerce API & MCP server."
-                : "Running in Local Dataset Preview mode — connect Neon Auth under /login for live checkout."}
+                : "Exploring local preview. Sign in to save your preferences and orders."}
             </p>
           </div>
           <div className="flex flex-wrap gap-5 text-xs font-bold uppercase tracking-[0.12em] text-[var(--ink-soft)]">
@@ -655,7 +661,7 @@ export function CinematicStory() {
               Profile & MCP
             </Link>
             <Link href="/login" className="hover:text-[var(--sage-dark)]">
-              Sign In
+              {mode === "live" ? "Account" : "Sign in"}
             </Link>
           </div>
         </div>

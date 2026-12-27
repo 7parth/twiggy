@@ -62,7 +62,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Floating Genie button outside /genie */}
-      {pathname !== "/genie" && (
+      {pathname !== "/genie" && pathname !== "/login" && (
         <Link
           href="/genie"
           className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--sage)] text-[#10241A] shadow-[0_14px_30px_-8px_rgba(37,100,69,0.5)] transition hover:scale-105 hover:bg-[var(--sage-hover)]"

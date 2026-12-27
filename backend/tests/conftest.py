@@ -10,7 +10,10 @@ if not url or not (make_url(url).database or "").endswith("_test"):
 os.environ["DATABASE_URL"] = url
 os.environ["SERVICE_SECRET"] = "test-internal-" + "a" * 32
 os.environ["DELEGATION_SECRET"] = "test-delegation-" + "b" * 32
-os.environ["GROQ_API_KEY"] = os.environ["NVIDIA_API_KEY"] = ""
+os.environ["GROQ_API_KEY"] = ""
+os.environ["GOOGLE_API_KEY"] = ""
+os.environ["SARVAM_API_KEY"] = ""
+os.environ["NVIDIA_API_KEY"] = ""
 
 import pytest  # noqa: E402
 from alembic import command, config  # noqa: E402

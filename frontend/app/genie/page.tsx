@@ -263,9 +263,19 @@ export default function GeniePage() {
                   Genie Assistant
                 </h1>
                 <p className="mt-1 text-xs text-[var(--muted)]">
-                  {mode === "live"
-                    ? "Connected to /api/chat SSE · 8 remote MCP tools"
-                    : "Local dataset sandbox · same diet, allergen & confirmation rules"}
+                  {mode === "live" ? (
+                    "Signed in · 8 MCP tools"
+                  ) : (
+                    <>
+                      Local dataset sandbox ·{" "}
+                      <Link
+                        href="/login"
+                        className="font-semibold text-[var(--sage-dark)] underline underline-offset-2"
+                      >
+                        connect live LLM &amp; MCP
+                      </Link>
+                    </>
+                  )}
                 </p>
               </div>
             </div>

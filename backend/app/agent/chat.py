@@ -12,7 +12,7 @@ from ..auth import Web, fail, issue, profile_dict
 from ..contracts import Schema
 from ..db import Session, utcnow
 from ..models import Conversation, Message, Token
-from .gateway import connection
+from .gateway import MCPUnavailable, connection
 from .graph import graph
 
 router = APIRouter(prefix="/api")
@@ -75,15 +75,30 @@ def finish_turn(cid, revision, tid, memory, text, reply):
 async def events(turn, text):
     cid, revision, history, memory, token, tid = turn
     result = None
+    error = "Connection interrupted. Check your cart and orders before retrying."
     try:
         yield {"event": "conversation", "conversation_id": cid}
-        async with connection(token) as gateway:
-            inputs = {"text": text, "history": history, "memory": memory, "gateway": gateway}
-            async for mode, data in graph.astream(inputs, stream_mode=["custom", "values"]):
-                if mode == "custom":
-                    yield data
-                else:
-                    result = data
+        inputs = {
+            "text": text,
+            "history": history,
+            "memory": memory,
+            "open_gateway": lambda: connection(token),
+        }
+        async for mode, data in graph.astream(inputs, stream_mode=["custom", "values"]):
+            if mode == "custom":
+                yield data
+            else:
+                result = data
+    except MCPUnavailable as exc:
+        cause = exc.__cause__
+        while isinstance(cause, BaseExceptionGroup):
+            cause = cause.exceptions[0]
+        logging.getLogger(__name__).warning(
+            "Genie MCP handshake failed (%s). Check MCP_URL and the MCP service.",
+            type(cause).__name__,
+        )
+        error = "I couldn’t reach the ordering service. No changes were made. Please try again."
+        result = None
     except Exception as exc:
         logging.getLogger(__name__).error("Genie turn failed (%s)", type(exc).__name__)
         result = None
@@ -93,10 +108,7 @@ async def events(turn, text):
         memory = result["memory"] if reply else {k: v for k, v in memory.items() if k != "pending"}
         await asyncio.to_thread(finish_turn, cid, revision, tid, memory, text, reply)
     if not reply:
-        yield {
-            "event": "error",
-            "message": "Connection interrupted. Check your cart and orders before retrying.",
-        }
+        yield {"event": "error", "message": error}
         return
     yield {"event": "text_delta", "text": reply}
     yield {"event": "reply", "kind": result["kind"], "text": reply}

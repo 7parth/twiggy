@@ -144,17 +144,38 @@ async def plan(message, history):
     text = message.lower().strip()
     rules = restrictions(text)
     providers = [
-        ("groq", "https://api.groq.com/openai/v1", settings.groq_api_key, settings.groq_model),
+        (
+            "groq",
+            "https://api.groq.com/openai/v1",
+            settings.groq_api_key,
+            settings.groq_model,
+            "bearer",
+        ),
+        (
+            "google",
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+            settings.google_api_key,
+            settings.google_model,
+            "bearer",
+        ),
+        (
+            "sarvam",
+            "https://api.sarvam.ai/v2",
+            settings.sarvam_api_key,
+            settings.sarvam_model,
+            "api-subscription-key",
+        ),
         (
             "nvidia",
             "https://integrate.api.nvidia.com/v1",
             settings.nvidia_api_key,
             settings.nvidia_model,
+            "bearer",
         ),
     ]
     usage = []
     choice = None
-    for name, url, key, model in providers:
+    for name, url, key, model, auth_style in providers:
         if not (key.get_secret_value() and model):
             continue
         function = {
@@ -173,6 +194,11 @@ async def plan(message, history):
             "tools": [{"type": "function", "function": function}],
             "tool_choice": {"type": "function", "function": {"name": "plan"}},
         }
+        headers = (
+            {"api-subscription-key": key.get_secret_value()}
+            if auth_style == "api-subscription-key"
+            else {"Authorization": "Bearer " + key.get_secret_value()}
+        )
         record = {"provider": name, "model": model}
         usage.append(record)
         try:
@@ -180,7 +206,7 @@ async def plan(message, history):
                 response = await client.post(
                     url + "/chat/completions",
                     json=body,
-                    headers={"Authorization": "Bearer " + key.get_secret_value()},
+                    headers=headers,
                 )
                 response.raise_for_status()
                 data = response.json()

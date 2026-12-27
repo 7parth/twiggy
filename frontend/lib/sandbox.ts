@@ -627,7 +627,34 @@ export async function runLocalGenieTurn(params: {
     allergens: extraRules.allergens ?? [],
   };
 
-  if (/track|status|where is my order|my order/i.test(clean)) {
+  if (/\b(preview|checkout)\b|\bplace\s+(?:my\s+|the\s+)?order\b/i.test(clean)) {
+    if (!cart.items.length) {
+      onEvent({ event: "reply", kind: "blocked", text: "Your cart is empty." });
+      onEvent({ event: "done" });
+      return nextState;
+    }
+    await emitTool("preview_order", () => cart);
+    return showPreview(cart);
+  }
+
+  if (/\bcancel\b.*\border\b/i.test(clean)) {
+    const oid = state.orderId ?? orders[0]?.order_id;
+    const found = oid ? orders.find((o) => o.order_id === oid) : undefined;
+    if (!found) {
+      onEvent({ event: "reply", kind: "clarify", text: "Which order would you like to cancel?" });
+      onEvent({ event: "done" });
+      return nextState;
+    }
+    const fresh = await emitTool("track_order", () => advanceLocalOrder(found));
+    onOrderUpdate(fresh);
+    onEvent({ event: "order", order: fresh });
+    nextState.pending = { action: "cancel", orderId: fresh.order_id };
+    onEvent({ event: "reply", kind: "clarify", text: "Cancel this order?" });
+    onEvent({ event: "done" });
+    return nextState;
+  }
+
+  if (/\b(track|status)\b|\bwhere\s+(?:is|'s)\s+(?:my\s+|the\s+)?order\b/i.test(clean)) {
     const oid = state.orderId ?? orders[0]?.order_id;
     if (!oid) {
       onEvent({
@@ -654,33 +681,6 @@ export async function runLocalGenieTurn(params: {
     });
     onEvent({ event: "done" });
     return nextState;
-  }
-
-  if (/cancel.*order/i.test(clean)) {
-    const oid = state.orderId ?? orders[0]?.order_id;
-    const found = oid ? orders.find((o) => o.order_id === oid) : undefined;
-    if (!found) {
-      onEvent({ event: "reply", kind: "clarify", text: "Which order would you like to cancel?" });
-      onEvent({ event: "done" });
-      return nextState;
-    }
-    const fresh = await emitTool("track_order", () => advanceLocalOrder(found));
-    onOrderUpdate(fresh);
-    onEvent({ event: "order", order: fresh });
-    nextState.pending = { action: "cancel", orderId: fresh.order_id };
-    onEvent({ event: "reply", kind: "clarify", text: "Cancel this order?" });
-    onEvent({ event: "done" });
-    return nextState;
-  }
-
-  if (/preview|checkout|place\s+my\s+order/i.test(clean) && !/order\s+\w+/i.test(clean.replace(/my order/i, ""))) {
-    if (!cart.items.length) {
-      onEvent({ event: "reply", kind: "blocked", text: "Your cart is empty." });
-      onEvent({ event: "done" });
-      return nextState;
-    }
-    await emitTool("preview_order", () => cart);
-    return showPreview(cart);
   }
 
   if (/^(show\s+)?(my\s+)?cart|view\s+cart/i.test(clean)) {
@@ -728,8 +728,12 @@ export async function runLocalGenieTurn(params: {
   if (/swap|replace|less\s+spicy/i.test(clean) && cart.items.length && cart.restaurant_id) {
     const target =
       cart.items.find((i) =>
-        clean.includes(i.name.toLowerCase().split(" ")[0])
-      ) ?? cart.items[0];
+        i.name
+          .toLowerCase()
+          .replace(/[()]/g, "")
+          .split(/\s+/)
+          .some((w) => w.length > 2 && clean.includes(w))
+      ) ?? cart.items[cart.items.length - 1];
     const menu = await emitTool("get_menu", () =>
       getFullMenu(dataset, profile, cart.restaurant_id!)
     );
@@ -783,7 +787,11 @@ export async function runLocalGenieTurn(params: {
   if (/^(remove|delete)/i.test(clean) && cart.items.length) {
     const target =
       cart.items.find((i) =>
-        clean.includes(i.name.toLowerCase().split(" ")[0])
+        i.name
+          .toLowerCase()
+          .replace(/[()]/g, "")
+          .split(/\s+/)
+          .some((w) => w.length > 2 && clean.includes(w))
       ) ?? cart.items[cart.items.length - 1];
     const updated = await emitTool("add_to_cart", () =>
       applyLocalCartEdit(dataset, profile, cart, {
@@ -891,7 +899,7 @@ export async function runLocalGenieTurn(params: {
         ? Math.floor(Math.max(1, extraRules.max_total - cart.total) / qty)
         : undefined,
       max_eta: extraRules.max_eta ?? undefined,
-      min_spice: spicy ? 3 : 0,
+      min_spice: spicy ? 4 : 0,
       max_spice: mild ? 2 : 5,
       limit: 12,
     })

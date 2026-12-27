@@ -67,6 +67,43 @@ async def exercise(mcp, token):
             ] == "CANCELLED"
 
 
+def test_genie_mcp_outage_and_recovery(live, monkeypatch):
+    from app.agent.chat import Chat, events, start_turn
+    from app.auth import digest, valid_token
+    from app.db import Session
+
+    with httpx.Client(base_url=live[0], trust_env=False) as client:
+        token = client.post(
+            "/api/eval/token", json={"diet": "nonveg", "allergens": ["peanut"], "city": "Pune"}
+        ).json()["token"]
+    with Session.begin() as db:
+        uid = valid_token(db, digest(token)).user_id
+
+    async def talk():
+        cid = None
+
+        async def send(text):
+            nonlocal cid
+            turn = start_turn(uid, Chat(message=text, conversation_id=cid))
+            cid = turn[0]
+            return [e async for e in events(turn, text)]
+
+        monkeypatch.setattr(settings, "mcp_url", "http://127.0.0.1:0/mcp")
+        greeting = await send("Hello!")
+        assert [e["event"] for e in greeting] == ["conversation", "text_delta", "reply", "done"]
+        assert greeting[-2]["text"].startswith("Hi!")
+        offline = await asyncio.wait_for(send("show my cart"), timeout=5)
+        assert offline[-1]["event"] == "error"
+        assert "ordering service" in offline[-1]["message"]
+        assert not any(e["event"] == "tool_start" for e in offline)
+        monkeypatch.setattr(settings, "mcp_url", live[1])
+        recovered = await send("show my cart")
+        assert recovered[-2]["kind"] == "cart"
+        assert any(e.get("name") == "view_cart" and e.get("success") for e in recovered)
+
+    asyncio.run(talk())
+
+
 def test_genie(live, monkeypatch):
     import json
 
@@ -126,6 +163,7 @@ def test_genie(live, monkeypatch):
             ["preview", "message", "clarify"],
         ),
         (["Order spicy Kadai Paneer", "no", "yes"], ["preview", "message", "clarify"]),
+        (["Order spicy Kadai Paneer", "hello", "yes"], ["preview", "message", "clarify"]),
         (["Find a dosa", "add it", "make it two"], ["suggestion", "preview", "preview"]),
         (["Find a dosa", "make it two"], ["suggestion", "preview"]),
         (

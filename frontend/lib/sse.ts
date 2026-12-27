@@ -2,7 +2,7 @@ import { ApiError } from "./api";
 import type { ChatSseEvent } from "./types";
 
 export async function streamGenieChat(
-  token: string,
+  accountId: string,
   body: { message: string; conversation_id?: string | null },
   onEvent: (event: ChatSseEvent) => void,
   signal?: AbortSignal
@@ -11,7 +11,7 @@ export async function streamGenieChat(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
+      "X-Twiggy-User": accountId,
       Accept: "text/event-stream",
     },
     body: JSON.stringify(body),

@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 import httpx
@@ -12,17 +13,31 @@ class ToolRejected(Exception):
     pass
 
 
+class MCPUnavailable(Exception):
+    """The initial handshake failed before any tool request was sent."""
+
+
 @asynccontextmanager
 async def connection(token):
-    async with httpx.AsyncClient(
-        headers={"Authorization": "Bearer " + token}, timeout=15, trust_env=False
-    ) as http:
+    initialized = False
+    try:
         async with (
+            httpx.AsyncClient(
+                headers={"Authorization": "Bearer " + token}, timeout=25, trust_env=False
+            ) as http,
             streamable_http_client(settings.mcp_url, http_client=http) as (read, write, _),
             ClientSession(read, write) as session,
         ):
-            await session.initialize()
+            async with asyncio.timeout(25):
+                await session.initialize()
+            initialized = True
             yield Gateway(session)
+    except Exception as exc:
+        # Task groups can wrap handshake failures in an ExceptionGroup on exit.
+        # Once connected, a mutation may have reached commerce. Never replay it.
+        if initialized:
+            raise
+        raise MCPUnavailable from exc
 
 
 class Gateway:

@@ -87,9 +87,13 @@ def web_user(db, raw):
             audience=settings.neon_audience,
             options={"require": ["exp", "sub"]},
         )
+    except jwt.PyJWKClientConnectionError:
+        fail("AUTH_UNAVAILABLE", 503)
     except jwt.PyJWTError:
         fail("INVALID_SESSION", 401)
     sub = claims["sub"]
+    if not isinstance(sub, str) or not sub.strip() or claims.get("role") in ("anonymous", "anon"):
+        fail("INVALID_SESSION", 401)
     db.execute(insert(User).values(neon_id=sub).on_conflict_do_nothing(index_elements=["neon_id"]))
     return db.scalar(select(User.id).where(User.neon_id == sub))
 

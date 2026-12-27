@@ -94,8 +94,8 @@ export function Navbar() {
             )}
             title={
               mode === "live"
-                ? "Connected to FastAPI backend"
-                : "Interactive Local Dataset Preview — connect Neon Auth on /login"
+                ? "Manage your account or sign out"
+                : "Sign in to save your cart and orders"
             }
           >
             <span
@@ -104,7 +104,7 @@ export function Navbar() {
                 mode === "live" ? "bg-[var(--sage-dark)]" : "bg-[var(--apricot)]"
               )}
             />
-            {mode === "live" ? "Live API" : "Local Preview"}
+            {mode === "live" ? "My account" : "Sign in"}
           </Link>
 
           <button
@@ -160,7 +160,7 @@ export function Navbar() {
                 onClick={() => setMobileOpen(false)}
                 className="mt-1 rounded-2xl border border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--muted)]"
               >
-                {mode === "live" ? "Account (Live API)" : "Sign in / Connect Live API"}
+                {mode === "live" ? "My account" : "Sign in"}
               </Link>
             </div>
           </div>

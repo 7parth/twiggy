@@ -1,5 +1,7 @@
 """Each invocation handles one user turn. Only exact human approvals reach the commit node."""
 
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
 from typing import TypedDict
 
 from langgraph.config import get_stream_writer
@@ -15,7 +17,7 @@ class Turn(TypedDict, total=False):
     text: str
     history: list
     memory: dict
-    gateway: Gateway
+    open_gateway: Callable[[], AbstractAsyncContextManager[Gateway]]
     intent: Plan
     route: str
     reply: str
@@ -30,6 +32,8 @@ async def understand(s):
     text = s["text"].lower().strip().rstrip(".!")
     memory = s["memory"].copy()
     pending = memory.pop("pending", None)
+    if text in ("hi", "hello", "hey", "hey genie", "hi genie", "hello genie", "namaste"):
+        return answer("Hi! What are you craving today?", memory=memory, route="stop")
     if text in ("yes", "confirm", "yes please", "yes, please", "place it", "confirm order"):
         if pending:
             return {"route": "approve"}
@@ -55,6 +59,14 @@ async def understand(s):
     )
     memory["dietary"] = intent.constraints.model_dump(include={"allergens", "diet"})
     get_stream_writer()({"event": "usage", "attempts": usage})
+    if intent.action == "clarify":
+        return answer(
+            "Which dish or cuisine are you in the mood for?", "clarify", memory=memory, route="stop"
+        )
+    if intent.action in ("track", "cancel") and not memory.get("order_id"):
+        return answer(
+            "Which order would you like to check?", "clarify", memory=memory, route="stop"
+        )
     return {"intent": intent, "route": "act", "memory": memory}
 
 
@@ -88,10 +100,9 @@ async def after_edit(gateway, memory, edit):
     return show_preview(await gateway.call("preview_order"), memory)
 
 
-async def approve(s):
+async def approve(s, g):
     memory = s["memory"].copy()
     pending = memory.pop("pending")
-    g = s["gateway"]
     try:
         if pending["action"] == "switch":
             return await after_edit(g, memory, pending["edit"])
@@ -123,15 +134,11 @@ def target_item(cart, target):
     return matches[0] if len(matches) == 1 else None
 
 
-async def execute(s):
-    intent, g, memory = s["intent"], s["gateway"], s["memory"]
+async def execute(s, g):
+    intent, memory = s["intent"], s["memory"]
     action = intent.action
-    if action == "clarify":
-        return answer("Which dish or cuisine are you in the mood for?", "clarify")
     if action in ("track", "cancel"):
-        oid = memory.get("order_id")
-        if not oid:
-            return answer("Which order would you like to check?", "clarify")
+        oid = memory["order_id"]
         order = await g.call("track_order", order_id=oid)
         get_stream_writer()({"event": "order", "order": order})
         if action == "cancel":
@@ -253,9 +260,17 @@ async def execute(s):
     return await after_edit(g, memory, edit)
 
 
-async def act(s):
+async def run_tools(s):
+    # Only turns that need tools open a session. Keep its entire lifetime in one task.
+    async with s["open_gateway"]() as gateway:
+        if s["route"] == "approve":
+            return await approve(s, gateway)
+        return await act(s, gateway)
+
+
+async def act(s, gateway):
     try:
-        return await execute(s)
+        return await execute(s, gateway)
     except ToolRejected as error:
         reason = "I couldn’t apply that change with your current preferences."
         if "BUDGET" in str(error):
@@ -267,12 +282,10 @@ async def act(s):
 
 builder = StateGraph(Turn)
 builder.add_node("understand", understand)
-builder.add_node("act", act)
-builder.add_node("approve", approve)
+builder.add_node("tools", run_tools)
 builder.add_edge(START, "understand")
 builder.add_conditional_edges(
-    "understand", lambda s: s["route"], {"stop": END, "act": "act", "approve": "approve"}
+    "understand", lambda s: s["route"], {"stop": END, "act": "tools", "approve": "tools"}
 )
-builder.add_edge("act", END)
-builder.add_edge("approve", END)
+builder.add_edge("tools", END)
 graph = builder.compile()

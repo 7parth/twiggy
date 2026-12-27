@@ -98,21 +98,47 @@
     top: max(var(--row), 160px);
   }
 
-  .story-hero::after,
+  /* Size the bowl against the gap between the columns, even on tall screens.
+     Feather the edge of the original studio background as the image zooms. */
+  .story-hero {
+    background: #f5ede0;
+  }
+
+  .story-hero img {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    width: min(86%, 1280px);
+    height: auto;
+    mask-image: radial-gradient(ellipse 50% 54%, black 72%, transparent);
+  }
+
+  .story-lead {
+    max-width: min(27%, 340px);
+  }
+
+  .story-lead h1 {
+    font-size: min(4.3vw, 3.45rem);
+  }
+
+  .story-summary {
+    max-width: min(26%, 310px);
+  }
+
   .story-pour::after {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, #f5ede0df, transparent 39%, transparent 62%, #f5ede0cc);
+    background: linear-gradient(90deg, #f5ede0f0, #f5ede0bb 33%, transparent 52%);
   }
 
-  .story-pour::after {
-    background: linear-gradient(90deg, #f5ede0f0, transparent 52%);
+  .story-chain > div > p {
+    max-width: 31vw;
   }
 }
 
 @media (min-aspect-ratio: 5/3) and (min-width: 1250px) {
-  .story-hero::after,
   .story-pour::after {
     display: none;
   }
@@ -121,7 +147,6 @@
 @media (min-width: 768px) and (max-width: 1100px) {
   .story-lead {
     left: 4%;
-    max-width: 31%;
   }
 
   .story-summary {

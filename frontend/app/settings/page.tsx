@@ -45,7 +45,7 @@ function SettingsInner() {
   const {
     profile,
     localities,
-    sessionToken,
+    accountId,
     mode,
     updateProfile,
     pushNotice,
@@ -72,11 +72,11 @@ function SettingsInner() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!sessionToken) return;
-    listTokens(sessionToken)
+    if (!accountId) return;
+    listTokens(accountId)
       .then(setTokens)
       .catch(() => setTokens([]));
-  }, [sessionToken]);
+  }, [accountId]);
 
   const localityOptions = Object.keys(localities[city] ?? { Central: [0, 0] });
 
@@ -90,14 +90,14 @@ function SettingsInner() {
 
   const handlePlaceSearch = async (val: string) => {
     setPlaceQuery(val);
-    if (!sessionToken || !placesAvailable || val.trim().length < 3) {
+    if (!accountId || !placesAvailable || val.trim().length < 3) {
       setSuggestions([]);
       return;
     }
     const token = placesSessionToken ?? crypto.randomUUID();
     if (!placesSessionToken) setPlacesSessionToken(token);
     try {
-      const results = await autocompletePlaces(sessionToken, {
+      const results = await autocompletePlaces(accountId, {
         city,
         query: val.trim(),
         session_token: token,
@@ -140,11 +140,11 @@ function SettingsInner() {
   };
 
   const handleGenerateToken = async () => {
-    if (!sessionToken) return;
+    if (!accountId) return;
     try {
-      const created = await generateToken(sessionToken);
+      const created = await generateToken(accountId);
       setNewRawToken(created.token);
-      setTokens(await listTokens(sessionToken));
+      setTokens(await listTokens(accountId));
       pushNotice("success", "Generated a new 30-day MCP token.");
     } catch (err) {
       pushNotice("error", formatError((err as Error).message));
@@ -152,9 +152,9 @@ function SettingsInner() {
   };
 
   const handleRevoke = async (id: string) => {
-    if (!sessionToken) return;
+    if (!accountId) return;
     try {
-      await revokeToken(sessionToken, id);
+      await revokeToken(accountId, id);
       setTokens((prev) => prev.filter((t) => t.id !== id));
       pushNotice("info", "Token revoked.");
     } catch (err) {
@@ -225,7 +225,7 @@ function SettingsInner() {
             </label>
           </div>
 
-          {sessionToken && placesAvailable && (
+          {accountId && placesAvailable && (
             <div className="relative">
               <label className="block text-xs font-bold uppercase tracking-[0.1em] text-[var(--muted)]">
                 Address autocomplete (optional)

@@ -4,7 +4,9 @@
 
 ```mermaid
 flowchart LR
-    Web[Web client] -->|Signed session JWT| API[FastAPI]
+    Web[Web client] -->|Session cookies| Next[Next.js]
+    Next <-->|Session and token| Auth[Neon Auth]
+    Next -->|Signed session JWT| API[FastAPI]
     API --> Genie[LangGraph]
     Genie -->|Plan only| Providers[Groq or NVIDIA NIM]
     Genie -->|Streamable HTTP| MCP[Twiggy MCP]
@@ -19,6 +21,7 @@ FastAPI hosts chat and commerce in one process. The standalone MCP adapter impor
 
 ## Trust boundaries
 
+- Next.js mounts the Neon SDK under `/api/auth/*` and handles the OAuth return at `/auth/complete`. Guest browsing uses local preview. When a signed-in browser requests commerce data, the proxy checks the request origin and compares the expected account ID with the session to prevent stale tabs from acting under a different account. The SDK obtains a JWT for FastAPI. The app never saves that JWT to local storage.
 - The web identity comes from a signed Neon token with verified signature, expiry, issuer, audience and subject. Web accounts map to unique subjects. Fresh evaluation accounts have no Neon subject.
 - Personal MCP tokens last 30 days and can be revoked. Evaluation tokens last 24 hours. Chat creates a two-minute credential for a single turn. The database stores bearer digests. Only the authenticated adapter may exchange a digest for a short-lived, audience-bound delegation. Commerce checks the underlying credential on each use. See [MCP token handling](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization).
 - The model proposes a typed plan. It cannot call checkout directly, approve an order, edit the profile or see confirmation IDs. A provider retry repeats only planning. Direct MCP clients must display previews and collect their own human approvals. Commerce can prove that the required preview and checkout steps happened, but cannot independently observe a human typing into another client.

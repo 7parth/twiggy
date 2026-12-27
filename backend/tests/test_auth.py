@@ -4,8 +4,22 @@ from uuid import uuid4
 
 import jwt
 from app import auth
+from app.config import Settings
 from app.db import utcnow
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+
+def test_managed_auth_branch_settings():
+    base = "https://twiggy.example.test/neondb/auth"
+    settings = Settings(
+        neon_auth_base_url=base,
+        neon_auth_jwks_url="",
+        neon_jwks_url="",
+        neon_issuer="",
+        neon_audience="",
+    )
+    assert settings.neon_issuer == settings.neon_audience == "https://twiggy.example.test"
+    assert settings.neon_jwks_url == f"{base}/.well-known/jwks.json"
 
 
 def test_eval(client, user):
@@ -37,13 +51,14 @@ def test_neon_identity(client, monkeypatch):
         ),
     )
 
-    def headers(aud="test"):
+    def headers(aud="test", **overrides):
         raw = jwt.encode(
             {
                 "aud": aud,
                 "iss": "test",
                 "sub": str(uuid4()),
                 "exp": utcnow() + timedelta(minutes=5),
+                **overrides,
             },
             key,
             algorithm="EdDSA",
@@ -52,6 +67,8 @@ def test_neon_identity(client, monkeypatch):
 
     a, b = headers(), headers()
     assert client.get("/api/profile", headers=headers("other")).status_code == 401
+    for invalid in ({"iss": "another-branch"}, {"sub": ""}, {"role": "anonymous"}, {"exp": 0}):
+        assert client.get("/api/profile", headers=headers(**invalid)).status_code == 401
     data = dict(diet="eggetarian", allergens=["peanuts"], city="Delhi")
     assert client.patch("/api/profile", headers=a, json=data).json()["allergens"] == ["peanut"]
     assert client.get("/api/profile", headers=b).status_code == 409

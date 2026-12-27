@@ -135,8 +135,14 @@ async def main():
         raise SystemExit("Set TEST_DATABASE_URL to a separate database ending in _test")
     os.environ["DATABASE_URL"] = url
     if not args.live_models:
-        os.environ["GROQ_API_KEY"] = os.environ["NVIDIA_API_KEY"] = ""
-    elif not any(os.getenv(p + "_API_KEY") and os.getenv(p + "_MODEL") for p in ("GROQ", "NVIDIA")):
+        os.environ["GROQ_API_KEY"] = ""
+        os.environ["GOOGLE_API_KEY"] = ""
+        os.environ["SARVAM_API_KEY"] = ""
+        os.environ["NVIDIA_API_KEY"] = ""
+    elif not any(
+        os.getenv(p + "_API_KEY") and os.getenv(p + "_MODEL")
+        for p in ("GROQ", "GOOGLE", "SARVAM", "NVIDIA")
+    ):
         raise SystemExit("Configure at least one provider key and model first")
     import httpx
     from alembic import command, config

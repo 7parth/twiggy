@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { auth } from "@/lib/auth/server";
 
 const BACKEND_URL = (process.env.BACKEND_URL ?? "http://127.0.0.1:8000").replace(
   /\/+$/,
@@ -10,7 +11,7 @@ async function proxy(
   context: { params: Promise<{ path: string[] }> }
 ) {
   const { path } = await context.params;
-  if (!path.length || path[0] === "internal") {
+  if (!path.length || path[0] === "internal" || path.some((part) => /^(\.|\.\.)$|[/\\]/.test(part))) {
     return Response.json({ detail: "NOT_FOUND" }, { status: 404 });
   }
 
@@ -23,7 +24,36 @@ async function proxy(
   const authorization = req.headers.get("authorization");
   const contentType = req.headers.get("content-type");
   const accept = req.headers.get("accept");
-  if (authorization) headers.set("authorization", authorization);
+  const accountId = req.headers.get("x-twiggy-user");
+  if (accountId) {
+    // The header prevents a stale tab from acting on another user's session.
+    // Only the managed session supplies the bearer credential for FastAPI.
+    const site = req.headers.get("sec-fetch-site");
+    const origin = req.headers.get("origin");
+    if ((site && site !== "same-origin") || (origin && origin !== req.nextUrl.origin)) {
+      return Response.json({ detail: "INVALID_ORIGIN" }, { status: 403 });
+    }
+    if (!auth) {
+      return Response.json({ detail: "NEON_AUTH_NOT_CONFIGURED" }, { status: 503 });
+    }
+    const session = await auth.getSession();
+    if (session.error && session.error.status >= 500) {
+      return Response.json({ detail: "AUTH_UNAVAILABLE" }, { status: 503 });
+    }
+    if (session.data?.user?.id !== accountId) {
+      return Response.json({ detail: "INVALID_SESSION" }, { status: 401 });
+    }
+    const { data, error } = await auth.token();
+    if (error && error.status >= 500) {
+      return Response.json({ detail: "AUTH_UNAVAILABLE" }, { status: 503 });
+    }
+    if (!data?.token) {
+      return Response.json({ detail: "INVALID_SESSION" }, { status: 401 });
+    }
+    headers.set("authorization", `Bearer ${data.token}`);
+  } else if (authorization) {
+    headers.set("authorization", authorization);
+  }
   if (contentType) headers.set("content-type", contentType);
   if (accept) headers.set("accept", accept);
 

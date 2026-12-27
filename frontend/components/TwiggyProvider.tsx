@@ -35,6 +35,8 @@ import {
   runLocalGenieTurn,
   type LocalGenieState,
 } from "@/lib/sandbox";
+import { usePathname } from "next/navigation";
+import { authClient } from "@/lib/auth/client";
 import { streamGenieChat } from "@/lib/sse";
 import type {
   CartEditPayload,
@@ -60,7 +62,10 @@ interface PendingSwitch {
 interface TwiggyContextValue {
   ready: boolean;
   mode: AppMode;
-  sessionToken: string | null;
+  accountId: string | null;
+  accountEmail: string | null;
+  authEnabled: boolean;
+  sessionError: string | null;
   profile: Profile;
   profileLoadedFromServer: boolean;
   localities: LocalitiesMap;
@@ -77,7 +82,6 @@ interface TwiggyContextValue {
   setCartDrawerOpen: (open: boolean) => void;
   clearNotice: () => void;
   pushNotice: (kind: "error" | "info" | "success", text: string) => void;
-  setSessionToken: (token: string | null) => Promise<void>;
   refreshAll: () => Promise<void>;
   updateProfile: (patch: Partial<Profile>, placeSessionToken?: string | null) => Promise<Profile>;
   addOrEditCart: (edit: CartEditPayload, meta?: { dishName?: string; restaurantName?: string }) => Promise<boolean>;
@@ -97,11 +101,9 @@ interface TwiggyContextValue {
 const TwiggyContext = createContext<TwiggyContextValue | null>(null);
 
 const STORAGE_KEYS = {
-  token: "twiggy_session_token",
   profile: "twiggy_sandbox_profile",
   cart: "twiggy_sandbox_cart",
   orders: "twiggy_sandbox_orders",
-  conversationId: "twiggy_conversation_id",
 };
 
 const WELCOME_MESSAGE: ChatMessage = {
@@ -121,9 +123,43 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
-export function TwiggyProvider({ children }: { children: React.ReactNode }) {
+type ProviderProps = { children: React.ReactNode; authEnabled: boolean };
+
+export function TwiggyProvider({ children, authEnabled }: ProviderProps) {
+  if (authEnabled) return <SessionProvider>{children}</SessionProvider>;
+  return <CommerceProvider authEnabled={false}>{children}</CommerceProvider>;
+}
+
+function SessionProvider({ children }: { children: React.ReactNode }) {
+  const { data, isPending, error } = authClient.useSession();
+  const user = data?.user;
+  // An account change must discard the previous cart, chat, and pending checkout.
+  return (
+    <CommerceProvider
+      key={user?.id ?? "guest"}
+      authEnabled
+      user={user}
+      pending={isPending}
+      unavailable={Boolean(error)}
+    >
+      {children}
+    </CommerceProvider>
+  );
+}
+
+function CommerceProvider({
+  children, authEnabled, user, pending, unavailable,
+}: ProviderProps & {
+  user?: { id: string; email: string };
+  pending?: boolean;
+  unavailable?: boolean;
+}) {
+  const pathname = usePathname();
+  const accountId = user?.id ?? null;
+  const accountEmail = user?.email ?? null;
+  const [initialError, setInitialError] = useState<string | null>(null);
+  const sessionError = unavailable ? "Could not check your session. Please reload." : initialError;
   const [ready, setReady] = useState(false);
-  const [sessionToken, setSessionTokenState] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile>(getDefaultProfile);
   const [profileLoadedFromServer, setProfileLoadedFromServer] = useState(false);
   const [localities, setLocalities] = useState<LocalitiesMap>(DEFAULT_LOCALITIES);
@@ -158,7 +194,7 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
     profileRef.current = profile;
   }, [profile]);
 
-  const mode: AppMode = sessionToken ? "live" : "sandbox";
+  const mode: AppMode = accountId ? "live" : "sandbox";
 
   const pushNotice = useCallback((kind: "error" | "info" | "success", text: string) => {
     setNotice({ kind, text });
@@ -175,19 +211,19 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
 
   // Initial hydration
   useEffect(() => {
+    if (pending) return;
     let active = true;
     async function init() {
-      const savedToken = window.localStorage.getItem(STORAGE_KEYS.token);
-      const savedConv = window.localStorage.getItem(STORAGE_KEYS.conversationId);
-      if (savedConv) setConversationId(savedConv);
-
-      const savedProfile = readJson<Profile>(STORAGE_KEYS.profile, getDefaultProfile());
-      const savedCart = readJson<CartView>(STORAGE_KEYS.cart, getEmptyCart());
-      const savedOrders = readJson<OrderView[]>(STORAGE_KEYS.orders, []);
-
-      setProfile(savedProfile);
-      setCart(savedCart);
-      setOrders(savedOrders.map((o) => advanceLocalOrder(o)));
+      // Retire the original paste-a-token login. Never persist Neon credentials.
+      window.localStorage.removeItem("twiggy_session_token");
+      window.localStorage.removeItem("twiggy_conversation_id");
+      if (accountId) {
+        setConversationId(window.sessionStorage.getItem(`twiggy_chat_${accountId}`));
+      } else {
+        setProfile(readJson<Profile>(STORAGE_KEYS.profile, getDefaultProfile()));
+        setCart(readJson<CartView>(STORAGE_KEYS.cart, getEmptyCart()));
+        setOrders(readJson<OrderView[]>(STORAGE_KEYS.orders, []).map((o) => advanceLocalOrder(o)));
+      }
 
       // Public localities (falls back cleanly if backend isn't running).
       fetchLocalities()
@@ -209,27 +245,26 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
         // Ignore if not available.
       }
 
-      if (savedToken) {
-        setSessionTokenState(savedToken);
+      if (accountId && active) {
         try {
-          const [srvProfile, srvCart, srvOrders] = await Promise.all([
-            fetchProfile(savedToken),
-            fetchCart(savedToken),
-            fetchOrders(savedToken),
-          ]);
+          // A new account has no profile or cart until onboarding completes.
+          const srvProfile = await fetchProfile(accountId);
           if (!active) return;
           setProfile(srvProfile);
           setProfileLoadedFromServer(true);
+          const [srvCart, srvOrders] = await Promise.all([
+            fetchCart(accountId),
+            fetchOrders(accountId),
+          ]);
+          if (!active) return;
           setCart(srvCart);
           setOrders(srvOrders);
         } catch (err) {
           if (!active) return;
-          if (err instanceof ApiError && err.code === "PROFILE_REQUIRED") {
-            setProfileLoadedFromServer(false);
-          } else if (err instanceof ApiError && err.status === 401) {
-            window.localStorage.removeItem(STORAGE_KEYS.token);
-            setSessionTokenState(null);
-            pushNotice("info", "Your session expired — switched back to Local Preview mode.");
+          if (!(err instanceof ApiError && err.code === "PROFILE_REQUIRED")) {
+            const message = err instanceof ApiError ? formatError(err.code) : "Could not load your account.";
+            setInitialError(message);
+            pushNotice("error", message);
           }
         }
       }
@@ -239,34 +274,34 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [pushNotice]);
+  }, [accountId, pending, pushNotice]);
 
   // Persist sandbox state cleanly.
   useEffect(() => {
-    if (!ready || sessionToken) return;
+    if (!ready || accountId) return;
     window.localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(profile));
-  }, [ready, sessionToken, profile]);
+  }, [ready, accountId, profile]);
 
   useEffect(() => {
-    if (!ready || sessionToken) return;
+    if (!ready || accountId) return;
     window.localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(cart));
-  }, [ready, sessionToken, cart]);
+  }, [ready, accountId, cart]);
 
   useEffect(() => {
-    if (!ready || sessionToken) return;
+    if (!ready || accountId) return;
     window.localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(orders));
-  }, [ready, sessionToken, orders]);
+  }, [ready, accountId, orders]);
 
   // Resolve cart restaurant display name in live mode if missing.
   useEffect(() => {
     const rid = cart.restaurant_id;
-    if (!rid || restaurantNames[rid] || !sessionToken) return;
-    fetchMenu(sessionToken, rid)
+    if (!rid || restaurantNames[rid] || !accountId) return;
+    fetchMenu(accountId, rid)
       .then((menu) => {
         setRestaurantNames((prev) => ({ ...prev, [rid]: menu.name }));
       })
       .catch(() => {});
-  }, [cart.restaurant_id, restaurantNames, sessionToken]);
+  }, [cart.restaurant_id, restaurantNames, accountId]);
 
   // Poll active orders (both live API and local simulator progression).
   useEffect(() => {
@@ -277,9 +312,9 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
     if (!hasActive) return;
 
     const timer = window.setInterval(async () => {
-      if (sessionToken) {
+      if (accountId) {
         try {
-          const fresh = await fetchOrders(sessionToken);
+          const fresh = await fetchOrders(accountId);
           setOrders(fresh);
         } catch {
           // Keep current view on transient errors.
@@ -289,15 +324,15 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
       }
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [ready, orders, sessionToken]);
+  }, [ready, orders, accountId]);
 
   const refreshAll = useCallback(async () => {
-    if (!sessionToken) return;
+    if (!accountId) return;
     try {
       const [srvProfile, srvCart, srvOrders] = await Promise.all([
-        fetchProfile(sessionToken),
-        fetchCart(sessionToken),
-        fetchOrders(sessionToken),
+        fetchProfile(accountId),
+        fetchCart(accountId),
+        fetchOrders(accountId),
       ]);
       setProfile(srvProfile);
       setProfileLoadedFromServer(true);
@@ -308,52 +343,13 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
         pushNotice("error", formatError(err.code));
       }
     }
-  }, [sessionToken, pushNotice]);
-
-  const setSessionToken = useCallback(
-    async (token: string | null) => {
-      if (!token) {
-        window.localStorage.removeItem(STORAGE_KEYS.token);
-        setSessionTokenState(null);
-        setProfileLoadedFromServer(false);
-        setCart(readJson<CartView>(STORAGE_KEYS.cart, getEmptyCart()));
-        setOrders(readJson<OrderView[]>(STORAGE_KEYS.orders, []).map((o) => advanceLocalOrder(o)));
-        setProfile(readJson<Profile>(STORAGE_KEYS.profile, getDefaultProfile()));
-        pushNotice("info", "Switched to Local Preview mode.");
-        return;
-      }
-      window.localStorage.setItem(STORAGE_KEYS.token, token);
-      setSessionTokenState(token);
-      try {
-        const srvProfile = await fetchProfile(token);
-        setProfile(srvProfile);
-        setProfileLoadedFromServer(true);
-        const [srvCart, srvOrders] = await Promise.all([
-          fetchCart(token),
-          fetchOrders(token),
-        ]);
-        setCart(srvCart);
-        setOrders(srvOrders);
-        pushNotice("success", "Connected to live Twiggy backend.");
-      } catch (err) {
-        if (err instanceof ApiError && err.code === "PROFILE_REQUIRED") {
-          setProfileLoadedFromServer(false);
-          pushNotice("info", "Complete onboarding to activate your profile.");
-        } else {
-          window.localStorage.removeItem(STORAGE_KEYS.token);
-          setSessionTokenState(null);
-          pushNotice("error", err instanceof ApiError ? formatError(err.code) : "Could not authenticate session.");
-        }
-      }
-    },
-    [pushNotice]
-  );
+  }, [accountId, pushNotice]);
 
   const updateProfile = useCallback(
     async (patch: Partial<Profile>, placeSessionToken?: string | null): Promise<Profile> => {
       const current = profileRef.current;
-      if (sessionToken) {
-        const updated = await patchProfile(sessionToken, patch, placeSessionToken);
+      if (accountId) {
+        const updated = await patchProfile(accountId, patch, placeSessionToken);
         setProfile(updated);
         setProfileLoadedFromServer(true);
         pushNotice("success", "Profile saved. Any unconfirmed checkout previews were invalidated.");
@@ -372,7 +368,7 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
       pushNotice("success", "Preferences updated for Local Preview.");
       return next;
     },
-    [sessionToken, pushNotice]
+    [accountId, pushNotice]
   );
 
   const addOrEditCart = useCallback(
@@ -381,8 +377,8 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
       meta?: { dishName?: string; restaurantName?: string }
     ): Promise<boolean> => {
       try {
-        if (sessionToken) {
-          const updated = await editCartItem(sessionToken, {
+        if (accountId) {
+          const updated = await editCartItem(accountId, {
             ...edit,
             expected_version: edit.expected_version ?? cartRef.current.version,
           });
@@ -421,14 +417,14 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
           });
           return false;
         }
-        if (code === "STALE_CART" && sessionToken) {
-          fetchCart(sessionToken).then(setCart).catch(() => {});
+        if (code === "STALE_CART" && accountId) {
+          fetchCart(accountId).then(setCart).catch(() => {});
         }
         pushNotice("error", formatError(code));
         return false;
       }
     },
-    [sessionToken, catalogue, pushNotice]
+    [accountId, catalogue, pushNotice]
   );
 
   const confirmSwitchRestaurant = useCallback(async () => {
@@ -450,8 +446,8 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
   const setItemQuantity = useCallback(
     async (dishId: string, quantity: number) => {
       if (quantity <= 0) {
-        if (sessionToken) {
-          const updated = await removeCartItem(sessionToken, dishId);
+        if (accountId) {
+          const updated = await removeCartItem(accountId, dishId);
           setCart(updated);
         } else if (catalogue) {
           setCart(
@@ -465,8 +461,8 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       try {
-        if (sessionToken) {
-          const updated = await updateCartQuantity(sessionToken, dishId, quantity);
+        if (accountId) {
+          const updated = await updateCartQuantity(accountId, dishId, quantity);
           setCart(updated);
         } else {
           const data = catalogue ?? (await loadCatalogue());
@@ -480,20 +476,20 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (err) {
         const code = err instanceof ApiError ? err.code : (err as Error).message;
-        if (code === "STALE_CART" && sessionToken) {
-          fetchCart(sessionToken).then(setCart).catch(() => {});
+        if (code === "STALE_CART" && accountId) {
+          fetchCart(accountId).then(setCart).catch(() => {});
         }
         pushNotice("error", formatError(code));
       }
     },
-    [sessionToken, catalogue, pushNotice]
+    [accountId, catalogue, pushNotice]
   );
 
   const removeItem = useCallback(
     async (dishId: string) => {
       try {
-        if (sessionToken) {
-          setCart(await removeCartItem(sessionToken, dishId));
+        if (accountId) {
+          setCart(await removeCartItem(accountId, dishId));
         } else {
           const data = catalogue ?? (await loadCatalogue());
           setCart(
@@ -509,13 +505,13 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
         pushNotice("error", formatError(code));
       }
     },
-    [sessionToken, catalogue, pushNotice]
+    [accountId, catalogue, pushNotice]
   );
 
   const clearCart = useCallback(async () => {
     try {
-      if (sessionToken) {
-        setCart(await clearCartApi(sessionToken));
+      if (accountId) {
+        setCart(await clearCartApi(accountId));
       } else {
         setCart({ ...getEmptyCart(), version: cartRef.current.version + 1 });
       }
@@ -524,12 +520,12 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
       const code = err instanceof ApiError ? err.code : (err as Error).message;
       pushNotice("error", formatError(code));
     }
-  }, [sessionToken, pushNotice]);
+  }, [accountId, pushNotice]);
 
   const createOrderPreview = useCallback(async (): Promise<Preview | null> => {
     try {
-      if (sessionToken) {
-        return await previewOrderApi(sessionToken);
+      if (accountId) {
+        return await previewOrderApi(accountId);
       }
       if (!cartRef.current.items.length) {
         throw new Error("EMPTY_CART");
@@ -549,16 +545,16 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
       pushNotice("error", formatError(code));
       return null;
     }
-  }, [sessionToken, pushNotice]);
+  }, [accountId, pushNotice]);
 
   const confirmOrderPlacement = useCallback(
     async (confirmationId: string): Promise<Placement | null> => {
       try {
-        if (sessionToken) {
-          const result = await placeOrderApi(sessionToken, confirmationId);
+        if (accountId) {
+          const result = await placeOrderApi(accountId, confirmationId);
           if (result.status === "PLACED" && result.order) {
             setOrders((prev) => [result.order!, ...prev]);
-            setCart(await fetchCart(sessionToken));
+            setCart(await fetchCart(accountId));
             pushNotice("success", `Order placed for ₹${result.order.total}.`);
           }
           return result;
@@ -598,14 +594,14 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
     },
-    [sessionToken, pushNotice]
+    [accountId, pushNotice]
   );
 
   const cancelOrder = useCallback(
     async (orderId: string): Promise<OrderView | null> => {
       try {
-        if (sessionToken) {
-          const updated = await cancelOrderApi(sessionToken, orderId);
+        if (accountId) {
+          const updated = await cancelOrderApi(accountId, orderId);
           setOrders((prev) =>
             prev.map((o) => (o.order_id === orderId ? updated : o))
           );
@@ -636,7 +632,7 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
     },
-    [sessionToken, pushNotice]
+    [accountId, pushNotice]
   );
 
   const sendChatMessage = useCallback(
@@ -664,7 +660,7 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
       const applyEvent = (event: Parameters<typeof streamGenieChat>[2] extends (e: infer E) => void ? E : never) => {
         if (event.event === "conversation") {
           setConversationId(event.conversation_id);
-          window.localStorage.setItem(STORAGE_KEYS.conversationId, event.conversation_id);
+          if (accountId) window.sessionStorage.setItem(`twiggy_chat_${accountId}`, event.conversation_id);
           return;
         }
         setMessages((prev) =>
@@ -760,13 +756,13 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
       };
 
       try {
-        if (sessionToken) {
+        if (accountId) {
           await streamGenieChat(
-            sessionToken,
+            accountId,
             { message: text, conversation_id: conversationId },
             applyEvent
           );
-          const freshCart = await fetchCart(sessionToken).catch(() => null);
+          const freshCart = await fetchCart(accountId).catch(() => null);
           if (freshCart) setCart(freshCart);
         } else {
           const data = catalogue ?? (await loadCatalogue());
@@ -814,12 +810,12 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
         setIsStreaming(false);
       }
     },
-    [isStreaming, sessionToken, conversationId, catalogue]
+    [isStreaming, accountId, conversationId, catalogue]
   );
 
   const startNewChat = useCallback(() => {
     setConversationId(null);
-    window.localStorage.removeItem(STORAGE_KEYS.conversationId);
+    if (accountId) window.sessionStorage.removeItem(`twiggy_chat_${accountId}`);
     localGenieRef.current = {
       pending: null,
       suggested: null,
@@ -827,7 +823,7 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
       dietary: { diet: null, allergens: [] },
     };
     setMessages([WELCOME_MESSAGE]);
-  }, []);
+  }, [accountId]);
 
   const resolveRestaurantName = useCallback(
     (restaurantId: string | null) => {
@@ -841,7 +837,10 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
     () => ({
       ready,
       mode,
-      sessionToken,
+      accountId,
+      accountEmail,
+      authEnabled,
+      sessionError,
       profile,
       profileLoadedFromServer,
       localities,
@@ -858,7 +857,6 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
       setCartDrawerOpen,
       clearNotice,
       pushNotice,
-      setSessionToken,
       refreshAll,
       updateProfile,
       addOrEditCart,
@@ -877,7 +875,10 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
     [
       ready,
       mode,
-      sessionToken,
+      accountId,
+      accountEmail,
+      authEnabled,
+      sessionError,
       profile,
       profileLoadedFromServer,
       localities,
@@ -893,7 +894,6 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
       cartDrawerOpen,
       clearNotice,
       pushNotice,
-      setSessionToken,
       refreshAll,
       updateProfile,
       addOrEditCart,
@@ -910,6 +910,10 @@ export function TwiggyProvider({ children }: { children: React.ReactNode }) {
       resolveRestaurantName,
     ]
   );
+
+  if ((pending || !ready) && pathname !== "/") {
+    return <p role="status" className="m-auto p-8 text-sm text-[var(--muted)]">Loading Twiggy…</p>;
+  }
 
   return (
     <TwiggyContext.Provider value={value}>{children}</TwiggyContext.Provider>

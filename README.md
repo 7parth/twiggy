@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-Twiggy is a simulated ordering backend for 120 restaurants in six cities. Genie and external assistants use the same eight remote MCP tools. The web frontend is waiting for design references. The terminal client works today.
+Twiggy simulates food ordering from 120 restaurants in six cities. The Next.js app supports guest preview and signed-in accounts. Genie and external assistants use the same eight remote MCP tools.
 
 [Progress](progress-tracker.md) · [Architecture and contracts](ARCHITECTURE.md) · [Dataset](twiggy_genie_v1/README.md)
 
@@ -17,7 +17,13 @@ PYTHONPATH=backend uv run python -m app.seed
 
 The helper creates a local cluster, the databases `twiggy` and `twiggy_test`, and a private `.env` with independent random service secrets if that file is absent. It preserves existing settings. Check the active database before seeding. The seed upserts catalogue records by original ID. It never resets user data. To use Neon instead, configure the PostgreSQL connection in `.env` following [.env.example](.env.example). Use an isolated test database whose name ends in `_test`.
 
-Start one process per terminal from the root.
+Start the commerce API and MCP server together from the root. Keep this terminal running while using signed-in chat.
+
+```sh
+uv run python -m scripts.dev
+```
+
+This starts FastAPI on port 8000 and MCP on port 8001. The launcher points each service at the other on loopback. If you prefer separate terminals, use these two commands instead.
 
 ```sh
 PYTHONPATH=backend uv run uvicorn app.main:app --port 8000
@@ -28,6 +34,15 @@ PYTHONPATH=backend:mcp-server/src uv run uvicorn twiggy_mcp.server:app --port 80
 ```
 
 [API reference](http://127.0.0.1:8000/docs) · [Health check](http://127.0.0.1:8000/health)
+
+### Web login with Neon Auth
+
+1. Use the same Neon branch for authentication and commerce. The root [neon.ts](neon.ts) declares managed Auth. For a new linked branch, review `neon config plan` and run `neon deploy`. For an existing configured branch, `neon env pull` refreshes the branch URLs. Both commands also update local database URLs, so check the target branch first.
+2. FastAPI reads `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL` from the root `.env`. The issuer and audience default to the origin of the base URL. Restart FastAPI after changing branches.
+3. Copy [frontend/.env.example](frontend/.env.example) to `frontend/.env.local` if needed. Set `NEON_AUTH_BASE_URL` to the same full URL, including the database and `/auth` path. Set `NEON_AUTH_COOKIE_SECRET` to a fresh value from `openssl rand -hex 32`. Keep the secret server-side and stable across replicas. Leave both variables empty for guest-only preview.
+4. Run `npm ci` and `npm run dev` in `frontend/`. Open [Sign in](http://localhost:3000/login), create an account or continue with Google. New accounts go to onboarding. Returning users go to Genie. Use **My account** to sign out. Local preview keeps its own cart and orders.
+
+Before public deployment, register the exact HTTPS frontend origin with Neon Auth. Use your own Google OAuth client with `<NEON_AUTH_BASE_URL>/callback/google` as its authorized redirect URI. The app returns to `/auth/complete`. Local development uses shared Google credentials and email/password with verification off. Configure custom SMTP and a verification flow before requiring verified email. See the [Neon production checklist](https://neon.com/docs/auth/production-checklist).
 
 ### Try Genie without web login
 
@@ -63,7 +78,6 @@ Use temporary evaluation credentials for CLI checks. Clients that require intera
 
 ## Optional integrations
 
-- **Neon Auth** — Enable email/password and Google in [Neon's managed authentication](https://neon.com/auth). Configure the trusted web origin and Google redirect in the Neon console. Set `NEON_JWKS_URL`, `NEON_ISSUER` and `NEON_AUDIENCE` to the deployment's values. Web calls use the signed session JWT. Complete onboarding with `PATCH /api/profile` before calling chat. Signup and login screens are part of the upcoming Next.js work.
 - **Providers** — Configure `GROQ_API_KEY` and `GROQ_MODEL`, and/or `NVIDIA_API_KEY` and `NVIDIA_MODEL`. Choose models that support named function calls on [Groq](https://console.groq.com/docs/tool-use/local-tool-calling) or [NVIDIA NIM](https://docs.nvidia.com/nim/large-language-models/reference/api-reference). Configured providers receive the prompt and recent conversation. Genie falls back to a limited local English parser if no provider is configured or all fail. The SSE usage event identifies the actual provider.
 - **Location** — City-only profiles use deterministic central coordinates. Use `GET /api/localities` for manual choices. Set `GOOGLE_PLACES_API_KEY` to enable authenticated [Places Autocomplete](https://developers.google.com/maps/documentation/places/web-service/place-autocomplete). Pass a fresh UUID as `session_token` with city and query, then the same token as a query parameter to profile PATCH with the selected place ID. Results must be within 35 km of the chosen city centre. The future UI must show the required [Google attribution](https://developers.google.com/maps/documentation/places/web-service/policies).
 - **Simulation** — `SIMULATION_SCALE` is real seconds per estimated delivery minute. The default is 60. Set it to 1 for accelerated demonstrations.
@@ -81,7 +95,7 @@ For an explicitly provider-backed run, add `--live-models`. This can incur infer
 
 ### Local baseline
 
-84 pytest cases passed. Inspector 2.13.0 listed eight tools and read the cart. The official Python client exercised all eight over Streamable HTTP.
+87 pytest cases passed. Inspector 2.13.0 listed eight tools and read the cart. The official Python client exercised all eight over Streamable HTTP.
 
 The [recorded run](evals/baseline-local.json) uses the local parser, LangGraph, remote MCP via loopback and PostgreSQL. There were no paid model calls. Groq and NVIDIA results remain unmeasured.
 
