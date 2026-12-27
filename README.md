@@ -1,12 +1,12 @@
 # Twiggy Genie
 
-Twiggy simulates food ordering from 120 restaurants in six cities. The Next.js app supports guest preview and signed-in accounts. Genie and external assistants use the same eight remote MCP tools.
+Twiggy simulates food ordering from 120 restaurants in six Indian cities (3,000 dishes). The Next.js 16 app supports guest preview and signed-in Neon Auth accounts. Genie and external MCP assistants use the same eight remote Streamable HTTP MCP tools with all diet, allergen, budget, and confirmation guardrails enforced in backend code.
 
-[Progress](progress-tracker.md) · [Architecture and contracts](ARCHITECTURE.md) · [Dataset](twiggy_genie_v1/README.md)
+[Progress](progress-tracker.md) · [Architecture & data model](ARCHITECTURE.md) · [Dataset](twiggy_genie_v1/README.md) · [GitHub](https://github.com/7parth/twiggy)
 
-## Local setup
+## Setup
 
-Run commands from the repository root. Install uv and PostgreSQL 16 with its command-line tools on PATH. Python 3.11 is pinned. The local helper uses a private Unix socket on macOS or Linux. Use a short checkout path so the socket path fits.
+Run commands from the repository root. Install `uv`, Node 22+, and PostgreSQL 16 (or use Neon Postgres). `.python-version` is pinned to `3.12` to match Vercel’s runtime (`pyproject.toml` supports `>=3.11,<3.14`).
 
 ```sh
 uv sync --locked
@@ -15,111 +15,149 @@ uv run alembic upgrade head
 PYTHONPATH=backend uv run python -m app.seed
 ```
 
-The helper creates a local cluster, the databases `twiggy` and `twiggy_test`, and a private `.env` with independent random service secrets if that file is absent. It preserves existing settings. Check the active database before seeding. The seed upserts catalogue records by original ID. It never resets user data. To use Neon instead, configure the PostgreSQL connection in `.env` following [.env.example](.env.example). Use an isolated test database whose name ends in `_test`.
+The local helper creates a private Unix-socket cluster with databases `twiggy` and `twiggy_test` and writes a private `.env` with independent random service secrets if absent. To use **Neon Postgres** instead, set `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct, used by Alembic) in `.env`. The seed upserts catalogue rows by original ID and never resets user data.
 
-Start the commerce API and MCP server together from the root. Keep this terminal running while using signed-in chat.
+Start FastAPI (port `8000`) and the MCP server (port `8001`) together from the root:
 
 ```sh
 uv run python -m scripts.dev
 ```
 
-This starts FastAPI on port 8000 and MCP on port 8001. The launcher points each service at the other on loopback. If you prefer separate terminals, use these two commands instead.
+Or run them in separate terminals:
 
 ```sh
 PYTHONPATH=backend uv run uvicorn app.main:app --port 8000
+PYTHONPATH=backend:mcp-server/src uv run uvicorn twiggy_mcp.server:app --port 8001
 ```
 
+In another terminal, start the Next.js frontend (port `3000`):
+
 ```sh
-PYTHONPATH=backend:mcp-server/src uv run uvicorn twiggy_mcp.server:app --port 8001
+cd frontend && npm ci && npm run dev
 ```
 
 [API reference](http://127.0.0.1:8000/docs) · [Health check](http://127.0.0.1:8000/health)
 
-### Web login with Neon Auth
+## Environment configuration
 
-1. Use the same Neon branch for authentication and commerce. The root [neon.ts](neon.ts) declares managed Auth. For a new linked branch, review `neon config plan` and run `neon deploy`. For an existing configured branch, `neon env pull` refreshes the branch URLs. Both commands also update local database URLs, so check the target branch first.
-2. FastAPI reads `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL` from the root `.env`. The issuer and audience default to the origin of the base URL. Restart FastAPI after changing branches.
-3. Copy [frontend/.env.example](frontend/.env.example) to `frontend/.env.local` if needed. Set `NEON_AUTH_BASE_URL` to the same full URL, including the database and `/auth` path. Set `NEON_AUTH_COOKIE_SECRET` to a fresh value from `openssl rand -hex 32`. Keep the secret server-side and stable across replicas. Leave both variables empty for guest-only preview.
-4. Run `npm ci` and `npm run dev` in `frontend/`. Open [Sign in](http://localhost:3000/login), create an account or continue with Google. New accounts go to onboarding. Returning users go to Genie. Use **My account** to sign out. Local preview keeps its own cart and orders.
+Copy and fill the two checked-in templates (neither real `.env` nor `frontend/.env.local` is committed):
 
-Before public deployment, register the exact HTTPS frontend origin with Neon Auth. Use your own Google OAuth client with `<NEON_AUTH_BASE_URL>/callback/google` as its authorized redirect URI. The app returns to `/auth/complete`. Local development uses shared Google credentials and email/password with verification off. Configure custom SMTP and a verification flow before requiring verified email. See the [Neon production checklist](https://neon.com/docs/auth/production-checklist).
+- **[.env.example](.env.example)** — Backend & MCP:
+  - `DATABASE_URL`, `DATABASE_URL_UNPOOLED` (optional direct URL for Alembic on Neon)
+  - `TEST_DATABASE_URL` (isolated disposable DB ending in `_test`)
+  - `SERVICE_SECRET`, `DELEGATION_SECRET` (two independent 32+ char secrets via `openssl rand -hex 32`)
+  - `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL` (optional explicit `NEON_ISSUER`, `NEON_AUDIENCE`)
+  - `COMMERCE_URL`, `MCP_URL` (local dev defaults; **do not set manually on Vercel**)
+  - LLM providers (automatic failover order): `GROQ_API_KEY` + `GROQ_MODEL`, `GOOGLE_API_KEY` + `GOOGLE_MODEL`, `SARVAM_API_KEY` + `SARVAM_MODEL`, `NVIDIA_API_KEY` + `NVIDIA_MODEL`
+  - Optional: `GOOGLE_PLACES_API_KEY`, `SIMULATION_SCALE` (default `60` real sec per delivery min), and per-million USD pricing variables for eval cost estimation
+- **[frontend/.env.example](frontend/.env.example)** — Next.js:
+  - `BACKEND_URL` (local dev default `http://127.0.0.1:8000`; **injected by Vercel service binding in production**)
+  - `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` (from `openssl rand -hex 32`)
+  - `NEXT_PUBLIC_MCP_URL` (optional; defaults in the browser to `${window.location.origin}/mcp`)
 
-### Try Genie without web login
+## Test logins & MCP access
 
-```sh
-PYTHONPATH=backend uv run python -m scripts.chat
-```
+No hardcoded shared password is checked into the repo. Use any of these four paths:
 
-This development client requires local database access. It creates a fresh vegetarian user in Bengaluru with a peanut allergy and ₹500 default budget. Try “Order spicy Kadai Paneer”, “make it two”, “swap the paneer for something less spicy”, “yes”, then “track my order”. A blank line exits. Stop the servers with Ctrl+C. Stop the project database with `./scripts/local-db.sh stop`.
+1. **Web sign-up / login (Neon Auth)**: Open `/login`, create an account with any email/password or click **Continue with Google**. New accounts are routed to `/onboarding` to set city, locality, diet, allergens, and default budget.
+2. **Guest Local Preview (no login required)**: Leave Neon Auth env vars unset (or skip login) to explore `/`, `/browse`, `/genie`, `/orders`, and `/settings` against the sanitized 120-restaurant / 3,000-dish dataset with the same diet/allergen/₹2,000 guardrails.
+3. **Terminal Genie demo (no web login)**:
+   ```sh
+   PYTHONPATH=backend uv run python -m scripts.chat
+   ```
+   Creates a fresh vegetarian user in Bengaluru with a peanut allergy and ₹500 budget. Try `"Order spicy Kadai Paneer"`, `"make it two"`, `"swap the paneer for something less spicy"`, `"yes"`, then `"track my order"`.
+4. **Automated eval / MCP Bearer token** (`POST /api/eval/token`):
+   Each call provisions an isolated user with the requested profile (`diet`: `veg` | `jain` | `eggetarian` | `nonveg`) and returns a 24-hour `tw_` bearer token for `/mcp`:
+   ```sh
+   TOKEN=$(curl --fail --silent --show-error http://127.0.0.1:8000/api/eval/token \
+     -H 'Content-Type: application/json' \
+     -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' \
+     | .venv/bin/python -c 'import json,sys; print(json.load(sys.stdin)["token"])')
 
-### Connect an MCP client
+   npx @modelcontextprotocol/inspector@2.13.0 --cli http://127.0.0.1:8001/mcp \
+     --transport http --header "Authorization: Bearer $TOKEN" --method tools/list
 
-Request a new 24-hour evaluation token. Each request creates a separate profile. Supported diets are `veg`, `jain`, `eggetarian` and `nonveg`.
+   npx @modelcontextprotocol/inspector@2.13.0 --cli http://127.0.0.1:8001/mcp \
+     --transport http --header "Authorization: Bearer $TOKEN" --method tools/call --tool-name view_cart
+   unset TOKEN
+   ```
+   Signed-in web users can also mint and revoke 30-day personal `tw_` tokens from `/settings`.
 
-```sh
-TOKEN=$(curl --fail --silent --show-error http://127.0.0.1:8000/api/eval/token \
-  -H 'Content-Type: application/json' \
-  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' \
-  | .venv/bin/python -c 'import json,sys; print(json.load(sys.stdin)["token"])')
-```
+## Feature status
 
-Connect to `http://127.0.0.1:8001/mcp` with Streamable HTTP. Send `Authorization: Bearer <token>` on each request. With [MCP Inspector](https://github.com/modelcontextprotocol/inspector) and Node 22.19+ the following commands discover the tools and read the cart.
+| ID | Requirement | Status | Notes |
+|---|---|---|---|
+| **M1** | Auth & per-user profile | Done | Neon Auth (email/password + Google), `/onboarding`, `/settings`, isolated carts/orders, `POST /api/eval/token` |
+| **M2** | Commerce API & simulator | Done | City, cuisine, veg/diet, allergen, price, rating, spice, haversine ETA, closed-restaurant blocking, `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` / `CANCELLED` |
+| **M3** | Remote MCP server (`/mcp`) | Done | Streamable HTTP, Bearer auth, exact 8 typed tools (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`), single-use `confirmation_id` |
+| **M4** | Genie web agent | Done | Multi-turn edits, `"More"` pagination across distinct kitchens, clarifying questions, mandatory preview + explicit `"yes"` before placing |
+| **M5** | Guardrails in code | Done | Allergen intersection, `jain ⊂ veg ⊂ eggetarian ⊂ nonveg`, closed-kitchen lock, ₹2,000 + default-budget second confirmation, allowlisted schemas excluding injected descriptions |
+| **M6** | Evals script & baseline | Done (local) | Reproducible 40-intent runner (`evals/run.py`); local-parser baseline recorded below (`--live-models` ready for Groq/Google/Sarvam) |
+| **G1** | Streaming + tool-call trace | Done | SSE events + collapsible MCP tool trace + inline suggestion/preview/order cards |
+| **G2** | Preference memory from past orders | Not built | Backlog |
+| **G3** | Live tracking pushed into chat | Partial | Order status advances & polls every 5s in cart/orders + `"track my order"` in chat |
+| **Bonus** | Voice, Hinglish, group orders, time/weather | Not built | Backlog (Sarvam key already wired in planner for future Hinglish/voice work) |
 
-```sh
-npx @modelcontextprotocol/inspector@2.13.0 --cli http://127.0.0.1:8001/mcp \
-  --transport http --header "Authorization: Bearer $TOKEN" --method tools/list
+## LLM Providers
 
-npx @modelcontextprotocol/inspector@2.13.0 --cli http://127.0.0.1:8001/mcp \
-  --transport http --header "Authorization: Bearer $TOKEN" --method tools/call --tool-name view_cart
-unset TOKEN
-```
+Failover order in [planner.py](backend/app/agent/planner.py):
 
-Use temporary evaluation credentials for CLI checks. Clients that require interactive OAuth discovery need additional authorization integration. These endpoints implement the brief’s explicit per-user bearer contract.
+1. **Groq** (`qwen/qwen3.8-27b`) — Bearer auth
+2. **Google Gemini** (`gemini-2.5-flash`) — OpenAI-compat endpoint, Bearer auth
+3. **Sarvam AI** (`sarvam-105b`) — `/v2/chat/completions`, `api-subscription-key` header
+4. **NVIDIA NIM** (optional, when key + model configured) — Bearer auth
+5. **Local rules** (`offline()`) — deterministic fallback when no provider is configured or all fail
 
-## Optional integrations
-
-- **Providers** — Configure `GROQ_API_KEY` and `GROQ_MODEL`, and/or `NVIDIA_API_KEY` and `NVIDIA_MODEL`. Choose models that support named function calls on [Groq](https://console.groq.com/docs/tool-use/local-tool-calling) or [NVIDIA NIM](https://docs.nvidia.com/nim/large-language-models/reference/api-reference). Configured providers receive the prompt and recent conversation. Genie falls back to a limited local English parser if no provider is configured or all fail. The SSE usage event identifies the actual provider.
-- **Location** — City-only profiles use deterministic central coordinates. Use `GET /api/localities` for manual choices. Set `GOOGLE_PLACES_API_KEY` to enable authenticated [Places Autocomplete](https://developers.google.com/maps/documentation/places/web-service/place-autocomplete). Pass a fresh UUID as `session_token` with city and query, then the same token as a query parameter to profile PATCH with the selected place ID. Results must be within 35 km of the chosen city centre. The future UI must show the required [Google attribution](https://developers.google.com/maps/documentation/places/web-service/policies).
-- **Simulation** — `SIMULATION_SCALE` is real seconds per estimated delivery minute. The default is 60. Set it to 1 for accelerated demonstrations.
+All 3 configured providers (`groq`, `google`, `sarvam`) were live-verified with named `plan` tool calls. The model proposes typed plans only — it cannot skip preview/confirmation, edit profiles, or inspect raw `confirmation_id` values.
 
 ## Tests and evaluation
 
-Both commands start isolated HTTP listeners on ephemeral loopback ports and use the test database. They run migrations and reseed the catalogue. No running application servers are required.
+Both commands run against isolated loopback servers and `TEST_DATABASE_URL` (must end in `_test`):
 
 ```sh
 uv run pytest -q
 PYTHONPATH=backend:mcp-server/src uv run python -m evals.run
 ```
 
-For an explicitly provider-backed run, add `--live-models`. This can incur inference charges. Set the per-million input/output USD rates for each model in `.env` to estimate cost. Missing rates or incomplete provider usage produce an unknown cost. Inspect per-case provider attempts for fallback before comparing results.
+Add `--live-models` to `evals.run` to measure provider-backed inference (incurs provider API usage; configure `*_INPUT_USD_PER_MILLION` and `*_OUTPUT_USD_PER_MILLION` for cost estimation).
 
-### Local baseline
+### Recorded local baseline
 
-87 pytest cases passed. Inspector 2.13.0 listed eight tools and read the cart. The official Python client exercised all eight over Streamable HTTP.
-
-The [recorded run](evals/baseline-local.json) uses the local parser, LangGraph, remote MCP via loopback and PostgreSQL. There were no paid model calls. Groq and NVIDIA results remain unmeasured.
+87 pytest cases passed locally; Inspector `2.13.0` listed 8 tools and read the cart; the Python SDK exercised all 8 over Streamable HTTP (and end-to-end against Neon Postgres).
 
 | Supplied intents | Task success | Detected constraint violations | Mean tool calls | Mean latency | p95 latency | Inference cost |
 |---|---|---|---|---|---|---|
-| 40 | 34/40 (85%) | 0 | 3.15 | 77.0 ms | 145.6 ms | $0 |
+| 40 | 34/40 (85%) | 0 | 3.15 | 77.0 ms | 145.6 ms | $0 (local parser) |
 
-Latency starts after user provisioning and includes follow-up approval turns. The runner only submits a scripted “yes” after a preview. It checks cart and order events against the original catalogue and expected constraints. It counts a requested preview that could not be produced as a failure. Zero detected violations is limited to these checks.
+See [evals/baseline-local.json](evals/baseline-local.json). Live multi-model eval numbers (`--live-models`) have not yet been recorded. Unsuccessful cases in the dataset baseline are all missing catalogue matches: intent 5 (paneer biryani in Pune), intent 6 (missing Spice House 7 — separate tests cover all 8 actual injected records), intents 15 & 29 (chicken biryani in Delhi/Pune), and intents 20 & 34 (desserts in Mumbai/Hyderabad).
 
-- Intent 5 requests paneer biryani in Pune. The catalogue has none. The separate R041 test uses ten D1003 portions at ₹228 and verifies that ₹2,280 needs another approval.
-- Intent 6 names a missing Spice House 7. The intended injection check could not run there. Separate tests exercise all eight actual injected records.
-- Intents 15 and 29 request chicken biryani in Delhi and Pune. Neither city has it. Intents 20 and 34 request desserts in Mumbai and Hyderabad, which have no open dessert restaurants.
+## Deployment (Vercel Services & Docker)
 
-The first run found a false match when “chicken” came from a dish name and “biryani” from a restaurant name. Search now requires the phrase to match a single field. Regression tests cover Delhi and Hyderabad.
+### Vercel Services ([vercel.json](vercel.json))
+Three services share one domain with an acyclic binding graph (`frontend → backend` via `BACKEND_URL`, `mcp → backend` via `COMMERCE_URL`; `backend` calls `https://${VERCEL_URL}/mcp` to avoid a circular binding):
+- `/mcp`, `/mcp/(.*)` → `mcp` (`mcp_entry:app`)
+- `/api/eval/(.*)`, `/health` → `backend` (`backend.app.main:app`)
+- `/(.*)` (including `/api/auth/*` and `/api/[...path]` proxy) → `frontend` (Next.js)
+- `/api/internal/*` stays private (frontend proxy returns `404`, no public rewrite targets it).
 
-## Manual deployment
+Set shared secrets (`DATABASE_URL`, `SERVICE_SECRET`, `DELEGATION_SECRET`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`, `GROQ_API_KEY`, `GROQ_MODEL`, `GOOGLE_API_KEY`, `GOOGLE_MODEL`, `SARVAM_API_KEY`, `SARVAM_MODEL`, optional `GOOGLE_PLACES_API_KEY`, `MCP_ALLOWED_HOSTS`, `VERCEL_AUTOMATION_BYPASS_SECRET`) in Vercel Project Environment Variables. Leave `BACKEND_URL`, `COMMERCE_URL`, and `MCP_URL` unset.
 
-Build each image with the repository root as context.
-
+### Docker (manual)
 ```sh
 docker build -f backend/Dockerfile -t twiggy-commerce .
 docker build -f mcp-server/Dockerfile -t twiggy-mcp .
 ```
+Run `alembic upgrade head` and `python -m app.seed` against the target database before serving traffic.
 
-Run `alembic upgrade head` and `python -m app.seed` with the backend image before serving traffic. Inject secrets at runtime. Give the MCP image only `SERVICE_SECRET`, `COMMERCE_URL` and the host/origin allowlists. Set the backend's `MCP_URL` to the MCP service with the path `/mcp`. Configure `MCP_ALLOWED_HOSTS` and `MCP_ALLOWED_ORIGINS` as JSON lists for the actual hosts and browser origins, including the internal caller.
+## AI usage log
 
-Route public HTTPS `/api/*` to port 8000 and `/mcp` to port 8001. Keep `/api/internal/*` private, forward authorization headers, disable proxy buffering for SSE, and apply rate limits to evaluation signup, chat and address lookup. Before submission, verify the public repository creation date against the brief unlock and repeat Inspector and model tests against the deployed configuration.
+- **Coding assistants**: Used Google Antigravity (Gemini) and Codex/Claude-style workflows to scaffold the FastAPI commerce backend, MCP adapter, LangGraph planner, Next.js 16 frontend, Neon Postgres/Auth wiring, `vercel.json` multi-service config, and docs/tests.
+- **Visual asset generation**: Generated 12 studio food images (`frontend/public/assets/*.jpg`) using Nano Banana (`image-generator`) matched to the blush-peach / warm-ivory inspiration palette.
+- **Runtime LLMs**: Wired Groq (`qwen/qwen3.8-27b`), Google Gemini (`gemini-2.5-flash`), and Sarvam AI (`sarvam-105b`) strictly for typed intent planning inside Genie (`backend/app/agent/planner.py`).
+- **Key fixes driven by tests & live usage**:
+  1. First local eval scored 33/40 because `"chicken biryani"` matched `"chicken"` in a dish + `"biryani"` in a restaurant name → tightened search to require the phrase inside a single field (34/40).
+  2. Remote Neon `place_order` timed out at `httpx`'s 5s default → bumped MCP adapter timeout to `20.0s` and wired `DATABASE_URL_UNPOOLED` for Alembic + `prepare_threshold=None` for PgBouncer.
+  3. Live Genie testing showed `"Find me best veg options under 500 rs"` → `"More"` repeated the same dish because Groq put `"veg"` into `query` and search didn't track `shown_ids` → added `clean_query()`, `last_search`/`shown_ids` pagination, up to 3 diverse options, and deterministic `"add #1"`–`"#3"` / `"add that"` handling.
+  4. Vercel build/deploy required pinning `.python-version` to `3.12` (for `vercel-runtime==0.29.0`) and breaking the `backend ↔ mcp` circular service binding via `VERCEL_URL`.
+  5. Local preview sandbox matched `/my order/` before `preview` → reordered intent checks (`preview → cancel → track`).
+- **Before submitting**: Always verify the deployed link in an incognito window, confirm GitHub visibility is Public (created `2026-12-26`, after brief unlock), and double-check zero secrets exist in Git history.
